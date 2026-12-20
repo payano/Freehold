@@ -1,10 +1,11 @@
 name: gate
 
+# Runs on pull_request events only. A review does not start its own run: GitHub keeps a
+# failed run from one event blocking the merge even after a run from another event passes.
+# gate-rerun.yml re-runs this workflow when a review arrives, so there is one run per commit.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
 
 permissions:
   contents: read
