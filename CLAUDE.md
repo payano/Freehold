@@ -57,3 +57,4 @@ If you are genuinely blocked (missing access, a decision only the owner can make
 - Proven components in the security-critical core; custom code only as glue.
 - Never disable a security feature to make something work.
 - Write in English in the repo and issues.
+- Licence: GPL-3.0-or-later. New source files (scripts, Ansible, config templates) start with an `SPDX-License-Identifier: GPL-3.0-or-later` comment. Only add dependencies and copied code under GPLv3-compatible licences (e.g. MIT, BSD, Apache-2.0, LGPL, GPLv3); note anything else in the PR for the owner to decide.
