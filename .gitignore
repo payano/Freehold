@@ -1,2 +1,6 @@
 # Private business documents, never commit (public repo)
 Affärsidé*.md
+
+# Python bytecode
+__pycache__/
+*.pyc

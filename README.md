@@ -4,6 +4,18 @@ A hosted, open-source workplace for small organisations: one account for Windows
 
 **Status:** early investigation. The work is tracked on the [project board](https://github.com/users/payano/projects/7); findings and decisions end up in [`docs/`](docs/).
 
+## Repository layout
+
+| Path | What lives there |
+|---|---|
+| [`docs/spikes/`](docs/spikes/) | Spike write-ups: a question answered in the lab, ending in a recommendation |
+| [`docs/decisions/`](docs/decisions/) | Decision records: options compared, the choice and its long-term consequences |
+| [`docs/builds/`](docs/builds/) | Build write-ups for code in this repo: design, how to run, verification |
+| [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) | Issue templates for Spike and Decision tasks |
+| [`scripts/`](scripts/) | Task helper (`tasks.py`), quality gate (`gate.py`) and write-up checker (`check_docs.py`) |
+
+Each folder under `docs/` has a `TEMPLATE.md`; a write-up is named `NNN-short-name.md` after its issue number.
+
 ## Contributing
 
 Every change goes through a pull request and the quality gates described in [CLAUDE.md](CLAUDE.md): a complete write-up with evidence, an independent review and green CI.
