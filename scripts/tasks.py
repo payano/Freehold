@@ -3,12 +3,14 @@
 
 Usage:
   scripts/tasks.py next              Show the next task to work on (does not change anything)
-  scripts/tasks.py next --claim      Show it, assign it to you and move it to "In progress"
+  scripts/tasks.py next --claim      Claim it: assign, move to "In progress", create branch task/N-name
   scripts/tasks.py list [--all]      List open tasks that are ready to start (--all: every open task)
   scripts/tasks.py show N            Show issue #N with its board fields
-  scripts/tasks.py claim N           Assign #N to you and move it to "In progress"
-  scripts/tasks.py move N STATUS     Move #N to a status: Backlog, Ready, "In progress",
-                                     Blocked, "Writing up", Done (Done also closes the issue)
+  scripts/tasks.py claim N           Claim a specific task (same as next --claim)
+  scripts/tasks.py gate [N]          Run the local quality gate (see scripts/gate.py)
+  scripts/tasks.py move N STATUS     Move #N to Backlog, Ready, "In progress", Blocked or "Writing up".
+                                     Review: only when the local gate passes.
+                                     Done: refused. A task is Done when its PR merges with all gates green.
 
 How "next" picks a task:
   1. Only open issues in status Ready, or Backlog if nothing is Ready.
@@ -21,6 +23,9 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 REPO = "payano/Freehold"
 OWNER = "payano"
@@ -128,12 +133,47 @@ def set_status(item, status):
     return o["name"]
 
 
+def git(*args, check=True):
+    r = subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
+    if check and r.returncode:
+        sys.exit(f"git {' '.join(args)} failed:\n{r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def branch_name(item):
+    slug = re.sub(r"[^a-z0-9]+", "-", item["title"].lower()).strip("-")[:40].rstrip("-")
+    return f"task/{item['number']}-{slug}"
+
+
+def create_branch(item):
+    if git("status", "--porcelain"):
+        print("Working tree is not clean: commit or stash first, then run:")
+        print(f"  git switch -c {branch_name(item)} origin/main")
+        return
+    git("fetch", "origin", check=False)
+    base = "origin/main" if git("rev-parse", "--verify", "-q", "origin/main", check=False) else "main"
+    name = branch_name(item)
+    if git("rev-parse", "--verify", "-q", name, check=False):
+        git("switch", name)
+    else:
+        git("switch", "-c", name, base)
+    print(f"On branch {name} (from {base}).")
+
+
 def claim(item):
-    if item["status"] == "In progress":
-        sys.exit(f"#{item['number']} is already in progress. Pick another task.")
+    if item["status"] in ("In progress", "Writing up", "Review"):
+        sys.exit(f"#{item['number']} is already {item['status']}. Pick another task.")
+    if item["open_deps"]:
+        sys.exit(f"#{item['number']} waits on open issues: {', '.join('#%d' % d for d in item['open_deps'])}")
     gh("issue", "edit", "-R", REPO, str(item["number"]), "--add-assignee", "@me")
     set_status(item, "In progress")
-    print(f"Claimed #{item['number']}: moved to In progress and assigned to you.\n")
+    print(f"Claimed #{item['number']}: moved to In progress and assigned to you.")
+    create_branch(item)
+    print()
+
+
+def run_gate(n):
+    return subprocess.run([sys.executable, str(ROOT / "scripts" / "gate.py"), "local", str(n)]).returncode == 0
 
 
 def main(argv):
@@ -161,11 +201,17 @@ def main(argv):
         i = find(items, int(rest[0].lstrip("#")))
         claim(i)
         show(i)
+    elif cmd == "gate":
+        sys.exit(subprocess.run([sys.executable, str(ROOT / "scripts" / "gate.py"), "local", *rest[:1]]).returncode)
     elif cmd == "move" and len(rest) >= 2:
         i = find(items, int(rest[0].lstrip("#")))
+        target = " ".join(rest[1:]).strip().lower()
+        if target == "done":
+            sys.exit("Refused: a task becomes Done when its PR merges with every gate green "
+                     "(reviewer approval, CI, and human approval where required).")
+        if target == "review" and not run_gate(i["number"]):
+            sys.exit(f"Refused: #{i['number']} does not pass the local gate yet (see FAIL items above).")
         name = set_status(i, " ".join(rest[1:]))
-        if name == "Done":
-            gh("issue", "close", "-R", REPO, str(i["number"]), "--reason", "completed")
         print(f"#{i['number']} moved to {name}.")
     else:
         print(__doc__)
