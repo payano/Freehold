@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# When a review is posted, re-run the latest 'gate' run for the PR's head commit, so the
+# required task-gate check sees the new verdict. Running the gate directly on review events
+# would create a second task-gate run, and GitHub lets a failed run block the merge even
+# when the other one passes.
+name: gate-rerun
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun-gate:
+    name: rerun-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the gate for the head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          id=$(gh run list -R "$REPO" --workflow gate.yml --event pull_request --commit "$SHA" \
+                 --limit 1 --json databaseId -q '.[0].databaseId')
+          if [ -z "$id" ]; then
+            echo "No gate run for $SHA yet; the pull_request event will start one."
+            exit 0
+          fi
+          # A run that is still going cannot be re-run; wait for it to finish first.
+          gh run watch -R "$REPO" "$id" --exit-status >/dev/null || true
+          gh run rerun -R "$REPO" "$id"
+          echo "Re-ran gate run $id for $SHA."
