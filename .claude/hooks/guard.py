@@ -30,8 +30,13 @@ DENY_BASH = [
      "Don't skip hooks."),
     (r"\bgh\s+project\s+(item-edit|item-archive|item-delete|field-create|field-delete|delete|edit)\b",
      "Change task status with scripts/tasks.py so the gate runs."),
-    (r"\bgh\s+api\b.*(protection|/merges?\b|rulesets|/labels)",
-     "Branch protection, rulesets, labels and merges are not changed through the API by agents."),
+    # Read-only API calls (GET, the default) are fine; writes to these endpoints are not.
+    # gh api switches to POST when given -f/-F/--field/--raw-field/--input.
+    (r"(?i)\bgh\s+api\b(?=[^\n]*(protection|/merges?\b|rulesets|/labels|/reviews\b))"
+     r"(?=[^\n]*(\s(-X|--method)\s*=?\s*(POST|PUT|PATCH|DELETE)\b|\s(-f|-F|--field|--raw-field|--input)\b))",
+     "Branch protection, rulesets, labels, reviews and merges are not changed through the API by agents."),
+    (r"(?i)\bgh\s+api\s+graphql\b[^\n]*\bmutation\b",
+     "GraphQL mutations can change the board, labels, reviews or protection. Use scripts/tasks.py and the PR flow."),
     (r"\bgh\s+(label\s+(create|edit|delete)|repo\s+edit|ruleset)\b",
      "Repository settings and labels are changed by the human owner."),
     (r"\bgit\s+(config\b.*core\.hooksPath|update-ref\s+refs/heads/main)",
