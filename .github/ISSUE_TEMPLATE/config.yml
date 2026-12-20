@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Blank issues stay enabled for Build and Docs tasks and for bug reports.
+blank_issues_enabled: true
+contact_links:
+  - name: Project board
+    url: https://github.com/users/payano/projects/7
+    about: Every task, its status and what to work on next
