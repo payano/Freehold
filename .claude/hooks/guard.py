@@ -4,6 +4,8 @@
 Denied (Bash): closing issues, merging PRs (except arming auto-merge), approving PRs,
 setting the human-approved label, pushing to main, force pushes, --no-verify,
 editing board fields or branch protection directly.
+Asked (Bash): exactly 'gh pr edit N --add-label human-approved', so the owner can tell an
+agent to ship a PR and approve it with one click in the permission prompt.
 Asked (Edit/Write): changes to gatekeeper files (hooks, CI, gate scripts, CLAUDE.md, templates).
 """
 import json
@@ -21,7 +23,8 @@ DENY_BASH = [
     (r"\bgh\s+pr\s+review\b.*(--approve|\s-a\b|--request-changes|\s-r\b)",
      "Use 'gh pr review N --comment' with the freehold-review verdict marker; GitHub approvals are for humans."),
     (r"\b(gh|curl)\b[^\n]*human-approved",
-     "The human-approved label is set by the human owner only."),
+     "The human-approved label is set by the human owner only. To have an agent set it, the owner "
+     "says so and the agent runs exactly 'gh pr edit N --add-label human-approved', which asks the owner."),
     (r"\bgit\s+push\b[^|;&]*\b(main|master)\b",
      "Never push to main. Push your task branch and open a PR."),
     (r"\bgit\s+push\b[^|;&]*(\s--force(?!-with-lease)\b|\s-f\b)",
@@ -43,6 +46,11 @@ DENY_BASH = [
      "Don't rewire git hooks or move main."),
 ]
 
+# The one way an agent may set human-approved: this exact command, nothing chained to it.
+# The guard does not allow it on its own. It asks, so the owner's click in the permission
+# prompt is the approval, and an agent cannot produce that click.
+OWNER_APPROVAL_RE = re.compile(r"^\s*gh\s+pr\s+edit\s+(\d+)\s+--add-label\s+human-approved\s*\Z")
+
 PROTECTED = (".claude/", ".github/", "scripts/gate.py", "scripts/check_docs.py",
              "scripts/tasks.py", "CLAUDE.md")
 
@@ -63,6 +71,10 @@ def main():
 
     if tool == "Bash":
         cmd = inp.get("command", "")
+        m = OWNER_APPROVAL_RE.match(cmd)
+        if m:
+            out("ask", f"this sets human-approved on PR #{m.group(1)}. Approve only if you, the owner, "
+                       "have read the PR and want it merged once every other gate passes.")
         for pattern, reason in DENY_BASH:
             if re.search(pattern, cmd):
                 out("deny", reason)
