@@ -19,7 +19,9 @@ Volume=%h/proxy/config:/etc/traefik:ro
 Volume=%t/podman/podman.sock:/var/run/docker.sock
 Environment=LEGO_CA_CERTIFICATES=/etc/traefik/acme-root.pem
 {% endif %}
+{% if proxy != 'caddy' %}
 AutoUpdate=registry
+{% endif %}
 NoNewPrivileges=true
 
 [Service]

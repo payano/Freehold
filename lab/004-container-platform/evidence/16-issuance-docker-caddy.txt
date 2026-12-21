@@ -1,9 +1,7 @@
-iss1-1797838879.docker.lab.test: new certificate, answers 200
-iss2-1797838909.docker.lab.test: new certificate, answers 200
-iss3-1797838940.docker.lab.test: new certificate, answers 200
-iss4-1797838970.docker.lab.test: new certificate, answers 200
-iss5-1797839002.docker.lab.test: new certificate, answers 200
+iss1-1797841728.docker.lab.test: new certificate, answers 200
+iss2-1797841758.docker.lab.test: new certificate, answers 200
+iss3-1797841788.docker.lab.test: new certificate, answers 200
+iss4-1797841819.docker.lab.test: new certificate, answers 200
+iss5-1797841852.docker.lab.test: new certificate, answers 200
 == requests to site.docker.lab.test during 5 issuances
-status 000: 1 of 8215
-status 200: 8214 of 8215
-  not 200: 08:43:48.664740094 000 Failed to connect to site.docker.lab.test:443 after 0 ms: Could not connect to server
+status 200: 8228 of 8228

@@ -9,6 +9,11 @@
         name: "{{ svc_user }}"
         shell: /bin/bash
 
+    - name: Look up the service account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ svc_user }}"
+
     - name: Podman host
       when: runtime == 'podman'
       block:
@@ -70,6 +75,16 @@
           ansible.builtin.command: loginctl enable-linger {{ svc_user }}
           args:
             creates: /var/lib/systemd/linger/{{ svc_user }}
+
+        - name: Daily image updates for stacks with AutoUpdate=registry (podman auto-update)
+          become: true
+          become_user: "{{ svc_user }}"
+          environment: "{{ user_env }}"
+          ansible.builtin.systemd_service:
+            name: podman-auto-update.timer
+            scope: user
+            state: started
+            enabled: true
 
     - name: Docker host
       when: runtime == 'docker'

@@ -74,6 +74,8 @@ for port in (88, 389, 445, 636, 3268, 8081):
     finally:
         s.close()
 '
+  echo "== forwarded traffic is not redirected"
+  ./forward-check.sh
 } >"$OUT/14-ports.txt" 2>&1
 
 { echo "== second run of every playbook (idempotency)"
@@ -96,6 +98,8 @@ for port in (88, 389, 445, 636, 3268, 8081):
   docker exec host-podman ps -o rss=,comm= -u freehold | grep -E 'conmon|aardvark|pasta|catatonit|podman' | awk '{printf "%6.1f %s\n", $1/1024, $2}'
   echo "== Podman host: containers"
   docker exec host-podman su - freehold -c 'XDG_RUNTIME_DIR=/run/user/1000 podman stats --no-stream --format "{{.Name}} {{.MemUsage}}"'
+  echo "== podman auto-update timer"
+  docker exec host-podman su - freehold -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user list-timers podman-auto-update.timer --no-pager' | head -2
   echo "== podman auto-update --dry-run"
   docker exec host-podman su - freehold -c 'XDG_RUNTIME_DIR=/run/user/1000 podman auto-update --dry-run' || true
   echo "== versions"
@@ -103,6 +107,16 @@ for port in (88, 389, 445, 636, 3268, 8081):
   docker exec host-podman sh -c 'podman --version; dpkg-query -W netavark aardvark-dns passt'
 } >"$OUT/12-resources.txt" 2>&1
 
+# Last, because it changes the lab host: Debian's nftables.conf starts with
+# "flush ruleset", which also removes the NAT rules Docker's embedded DNS needs
+# inside the lab container (a VM has none). The host is restarted afterwards.
+{ echo "== the redirect survives nftables.service (Debian's config starts with 'flush ruleset')"
+  docker exec host-podman sh -c 'head -3 /etc/nftables.conf; systemctl enable --now nftables.service >/dev/null 2>&1; systemctl restart nftables.service; sleep 1; nft list tables; systemctl is-active freehold-port-redirect.service'
+  ./check.sh whoami
+  docker exec host-podman systemctl disable --now nftables.service >/dev/null 2>&1
+  docker restart -t 30 host-podman >/dev/null
+} >"$OUT/17-nftables-reload.txt" 2>&1
+
 grep -H -E 'answers|identical|status |not 200' "$OUT"/0[58]-demo-*.txt
-cat "$OUT/14-ports.txt" "$OUT"/16-issuance-*.txt
+cat "$OUT/14-ports.txt" "$OUT"/16-issuance-*.txt "$OUT/17-nftables-reload.txt"
 cat "$OUT/10-idempotency.txt" "$OUT/11-reboot.txt"

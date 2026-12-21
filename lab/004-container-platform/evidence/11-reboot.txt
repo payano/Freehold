@@ -1,6 +1,6 @@
-all routes answer 200 again 5 s after the reboot was issued
+all routes answer 200 again 6 s after the reboot was issued
 client address of this machine on the lab network: 10.77.0.1/24
-whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd X-Forwarded-For: 10.77.0.1
-site.podman.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd 
-whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd X-Forwarded-For: 10.77.0.1
-site.docker.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd 
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
+site.podman.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 
+whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
+site.docker.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 proxy_images:
-  caddy: docker.io/library/caddy:2.11-alpine
+  # Exact version, no auto-update: every Caddy upgrade goes through Ansible and
+  # issuance-under-load.sh because of the bind-host filter (caddy_challenge_bind.py).
+  caddy: docker.io/library/caddy:2.11.9-alpine
   traefik: docker.io/library/traefik:v3.8
 # Where each runtime keeps its files.
 svc_home: /home/{{ svc_user }}

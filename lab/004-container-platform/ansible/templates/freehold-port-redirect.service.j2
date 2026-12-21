@@ -3,6 +3,9 @@
 [Unit]
 Description=Freehold: redirect HTTP/HTTPS to the rootless reverse proxy
 After=nftables.service
+# Debian's /etc/nftables.conf starts with "flush ruleset": restart with
+# nftables.service so the table is loaded again after it.
+PartOf=nftables.service
 Before=network-pre.target
 Wants=network-pre.target
 

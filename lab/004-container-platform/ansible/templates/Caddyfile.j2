@@ -10,11 +10,12 @@
 	}
 {% if runtime == 'podman' %}
 	# HTTP and HTTPS arrive on systemd sockets handed in as fd 3 and 4
-	# (proxy.socket), so the client address reaches Caddy unchanged. Each site
-	# binds fd/4 itself: with "default_bind fd/4" Caddy's ACME solvers also
-	# listened on fd/4 during issuance and answered some HTTPS clients with
-	# plain HTTP (seen in the lab). HTTP/3 would need its own ListenDatagram
-	# socket, so only h1 and h2 are served.
+	# (proxy.socket), so the client address reaches Caddy unchanged; each site
+	# binds fd/4. The adapter copies that bind into the ACME solvers' bind host,
+	# which made the solvers answer HTTPS clients during issuance (seen in the
+	# lab). The fix is not here: tasks/caddy-render.yml renders this file to
+	# JSON and files/caddy_challenge_bind.py moves the solvers to 127.0.0.1.
+	# HTTP/3 would need its own ListenDatagram socket, so only h1 and h2 are served.
 	auto_https disable_redirects
 	servers {
 		protocols h1 h2

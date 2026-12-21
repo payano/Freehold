@@ -1,6 +1,6 @@
 == second run of every playbook (idempotency)
-host-docker                : ok=6    changed=0    unreachable=0    failed=0    skipped=9    rescued=0    ignored=0   
-host-podman                : ok=11   changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+host-docker                : ok=7    changed=0    unreachable=0    failed=0    skipped=10   rescued=0    ignored=0   
+host-podman                : ok=13   changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
 host-docker                : ok=8    changed=0    unreachable=0    failed=0    skipped=14   rescued=0    ignored=0   
 host-podman                : ok=21   changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
 host-docker                : ok=9    changed=0    unreachable=0    failed=0    skipped=10   rescued=0    ignored=0   

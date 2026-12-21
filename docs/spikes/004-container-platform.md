@@ -40,7 +40,7 @@ One `compose.yaml` per stack, managed with `docker compose` through `community.d
 Each stack is a directory of quadlet files (`.container`, `.network`, `.volume`, `.pod`) under the service account's `~/.config/containers/systemd/<stack>/`. Podman's systemd generator turns them into ordinary user units.
 
 - Pro: rootless by default. Containers run in a user namespace owned by the unprivileged `freehold` account, so an escape lands as that account, not as root.
-- Pro: no daemon. Each container is a normal systemd service with journald logs, `Restart=`, dependencies and boot ordering, plus built-in `podman auto-update` with a systemd timer (Evidence, block 8).
+- Pro: no daemon. Each container is a normal systemd service with journald logs, `Restart=`, dependencies and boot ordering, plus built-in `podman auto-update`, whose user timer `host.yml` enables (Evidence, block 8).
 - Pro: in Debian main, so there is no third-party repository to trust.
 - Pro: Ansible support needs nothing special: `template` + `systemd_service` (scope user) works with every Podman version. `containers.podman` adds `podman_volume`, `podman_container` and others.
 - Con: Podman (Go), netavark and aardvark-dns (Rust) have only *limited* security support in Debian 13. Fixes for Go and Rust packages usually arrive only with regular point releases ([Debian 13 release notes, 5.2.3.2](https://www.debian.org/releases/trixie/release-notes/issues.en.html)). Docker CE from Docker's repository gets fixes faster. Debian's own `docker.io` and `containerd` are Go too and have the same limitation.
@@ -64,6 +64,7 @@ The Caddyfile does `import /etc/caddy/sites/*.caddy`. Ansible writes `sites/<sta
 - Pro: automatic TLS with HTTP-01 worked on both runtimes, including through socket activation (Evidence, blocks 2 and 5).
 - Pro: graceful reload with 0 failed requests to other stacks while routes were added and removed, and while 5 new certificates were issued (Evidence, blocks 3 and 4).
 - Pro: Apache-2.0, a single static binary in an official image. About 16 MiB RAM in the lab.
+- Note: because of the glue below, Caddy is pinned to an exact version (`caddy:2.11.9-alpine`) and excluded from `podman auto-update`. Every Caddy upgrade goes through Ansible and `issuance-under-load.sh`.
 - Con: with socket activation, Caddy needs about 20 lines of glue. The Caddyfile adapter copies the site's `bind fd/4` into the ACME solvers' bind address, so during certificate issuance or renewal the solvers also accept on the shared HTTPS socket and break some normal requests (Finding 8). Ansible renders the Caddyfile to JSON and sets the solvers' bind host to 127.0.0.1 (`files/caddy_challenge_bind.py`). This glue depends on adapter behaviour, so it must be re-tested on Caddy upgrades with `issuance-under-load.sh`.
 - Con: routes are not discovered automatically. Each stack needs a route file, which the same playbook writes from one template.
 - Con: with socket activation, HTTP/3 needs an extra `ListenDatagram` socket. The lab serves h1 and h2 only.
@@ -80,7 +81,7 @@ Traefik watches the runtime API and builds routes from container labels.
 
 ## Setup
 
-All code is in [`lab/004-container-platform/`](../../lab/004-container-platform/). `run-spike.sh OUTDIR` rebuilds everything below from an empty lab and writes evidence files 04–16. `upstream-status.sh` writes file 15.
+All code is in [`lab/004-container-platform/`](../../lab/004-container-platform/). `run-spike.sh OUTDIR` rebuilds everything below from an empty lab and writes evidence files 04–17. `upstream-status.sh` writes file 15.
 
 - Workstation: Arch Linux, Docker 29.10.2. Ansible core 2.22.1 in a venv. Collections pinned in `ansible/requirements.yml`: community.docker 5.4.2, containers.podman 1.21.2, ansible.posix 2.1.0.
 - `lab.sh up` creates the network `freehold-lab` (10.77.0.0/24) with:
@@ -109,25 +110,26 @@ volumes: <stack>-<name> (podman volume)          volumes: <stack>_<name> (compos
   - `check.sh` checks every route: HTTPS status, certificate verified against Pebble's root, issuer, and the `X-Forwarded-For` the app receives.
   - `demo-add-remove.sh HOST STACK` records the names, IDs and start times of all containers and starts a request loop against the stacks already running. It then adds the stack, waits for it to answer, removes it, diffs the container list and counts non-200 responses.
   - `issuance-under-load.sh HOST N` adds and removes N stacks with never-used names, each needing a new certificate, while a loop requests `site`.
+  - `forward-check.sh` routes a client's traffic for `host-docker` through `host-podman` and checks that the redirect leaves it alone.
 
 ## Findings
 
-1. **Adding and removing a stack leaves the others untouched, in all four combinations.** For each runtime/proxy pair, `kuma` was added (new certificate issued) and removed while the loop hit `whoami` and `site`. Container IDs and start times of the proxy and the other stacks were identical before and after, and every request returned 200: 975/975 (Podman+Traefik), 1178/1178 (Docker+Traefik), 550/550 (Podman+Caddy), 446/446 (Docker+Caddy) (Evidence, block 3). Volumes are kept on removal and deleted only with `purge=true` (Evidence, block 6). Adding a stack took about 20 s, plus about 70 s for the first image pull on either runtime.
+1. **Adding and removing a stack leaves the others untouched, in all four combinations.** For each runtime/proxy pair, `kuma` was added (new certificate issued) and removed while the loop hit `whoami` and `site`. Container IDs and start times of the proxy and the other stacks were identical before and after, and every request returned 200: 977/977 (Podman+Traefik), 1052/1052 (Docker+Traefik), 547/547 (Podman+Caddy), 452/452 (Docker+Caddy) (Evidence, block 3). Volumes are kept on removal and deleted only with `purge=true` (Evidence, block 6). Adding a stack took about 20 s, plus about 70 s for the first image pull on either runtime.
 2. **Both proxies issue certificates automatically on both runtimes.** Every route served a certificate from the Pebble intermediate that verified against the run's root (Evidence, block 2). Pebble starts empty and each proxy has its own ACME account, so all 22 certificates of the run went through real HTTP-01 validation (Evidence, block 5).
 3. **Rootless Podman loses the client address unless the proxy is socket-activated.** With `PublishPort=80:80` on a bridge network, Podman's rootless port forwarder rewrites the source, and the app saw the proxy network's address (`X-Forwarded-For: 10.89.0.3`) while Docker passed the real one (`10.77.0.1`) (Evidence, block 10). With systemd socket units handing the listening sockets into the container, both proxies see the real client (Evidence, block 2). The playbook never publishes ports on Podman.
-4. **Ports below 1024 stay root-only; nftables redirects 80/443 to the proxy's sockets.** A first version let the proxy bind 80/443 by lowering `net.ipv4.ip_unprivileged_port_start` to 80. On a host that also runs the DC, that would let any account, including a container escape, bind Kerberos and LDAP ports whenever samba is not listening. The final design keeps the kernel default of 1024, pinned by `host.yml`. The proxy's sockets listen on 8080/8443, and an `inet` nftables table redirects 80/443 there. A redirect keeps the client address. In the lab the service account is refused ports 88, 389, 445 and 636 (Evidence, block 7). Two limits remain: the Global Catalog ports 3268/3269 are above 1024, so no port policy protects them, and any account could bind 8080/8443 while the proxy's sockets are stopped (Long-term consequences).
+4. **Ports below 1024 stay root-only; nftables redirects 80/443 to the proxy's sockets.** A first version let the proxy bind 80/443 by lowering `net.ipv4.ip_unprivileged_port_start` to 80. On a host that also runs the DC, that would let any account, including a container escape, bind Kerberos and LDAP ports whenever samba is not listening. The final design keeps the kernel default of 1024, pinned by `host.yml`. The proxy's sockets listen on 8080/8443, and an `inet` nftables table redirects 80/443 there. A redirect keeps the client address. The redirect only matches traffic addressed to the host itself (`fib daddr type local`), so traffic the host forwards (VPN clients, bridges) is not touched. `forward-check.sh` routes a client through the host to the Docker host and gets that host's answer (Evidence, block 7); the first version without the match hijacked it (Evidence, block 10). The loading unit is `PartOf=nftables.service`, so the table is reloaded when `nftables.service` restarts with Debian's `flush ruleset` config, and both routes still answer afterwards (Evidence, block 7). In the lab the service account is refused ports 88, 389, 445 and 636 (Evidence, block 7). Two limits remain: the Global Catalog ports 3268/3269 are above 1024, so no port policy protects them, and any account could bind 8080/8443 while the proxy's sockets are stopped (Long-term consequences).
 5. **Socket activation needs proxy-specific configuration.** Caddy takes the sockets as `bind fd/3` (HTTP, redirect) and `bind fd/4` (HTTPS, in each site), with `auto_https disable_redirects`. It refused to start until HTTP/3 was disabled (`protocols h1 h2`), because a TCP socket cannot carry QUIC. Traefik matches each socket's `FileDescriptorName` to the entry point of the same name. Podman 5.4's quadlet does not handle `.socket` files, so they live in `~/.config/systemd/user/`.
 6. **aardvark-dns 1.14 (Debian 13) keeps inherited sockets open.** When the socket-activated proxy is the first container on the network, aardvark-dns inherits the listening sockets and keeps them bound after the proxy stops. Switching proxies then failed with `Address already in use` (Evidence, block 10). This is upstream [podman#27854](https://github.com/podman-container-tools/podman/issues/27854), fixed in aardvark-dns 2.1.0 ([aardvark-dns#710](https://github.com/containers/aardvark-dns/pull/710)), which Debian 13 does not have. `proxy.yml` works around it: when the socket set changes it stops the proxy, ends aardvark-dns (netavark restarts it with the next container), then starts the new sockets. Restarting only the proxy *service*, for example on an image update, is not affected.
 7. **Rootless units wait for the system `network-online.target`.** Quadlet makes every user unit depend on `podman-user-wait-network-online.service`, which polls `systemctl is-active network-online.target` for up to 90 s ([podman-systemd.unit(5)](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html)). If nothing pulls that target in, every boot and every new stack waits 90 s (seen in the lab: about 105 s to add a stack). `host.yml` pulls it into `multi-user.target` and starts it. Debian's `podman` package also lists `aardvark-dns` and `nftables` only as Recommends, and without them the first container failed (`nftables error: unable to execute nft`). `host.yml` installs them explicitly.
-8. **Caddy's ACME solvers break requests on a shared socket; fixed with a bind-host filter.** With socket activation, a request to an *existing* site occasionally failed while a new certificate was issued. Errors were `tlsv1 alert no application protocol`, and after disabling TLS-ALPN-01, `wrong version number`: plain HTTP on the HTTPS port. `caddy adapt` showed the cause: the Caddyfile adapter sets `"challenges": {"bind_host": "fd/4"}`, so Caddy's challenge solvers accept on the same socket as the sites while they run (Evidence, block 10). The Caddyfile has no option to change that. The playbook renders the Caddyfile to JSON and sets the bind host to 127.0.0.1 inside the container. The HTTP-01 challenge is still answered by the fd/3 server. Before the fix: 3 of 2,570 requests failed during 8 issuances. After: 0 of 3,418 in a manual test and 0 of 10,241 in `issuance-under-load.sh` (Evidence, block 4). Renewals happen every ~60 days for every name, so without the fix every renewal would briefly break HTTPS for all sites on the host. Docker+Caddy does not need the filter, because it uses normal listeners.
-9. **Single connection failures appeared on both runtimes during container changes and did not reproduce.** In the final run Docker had 1 refused connection in 8,215 requests during issuance. An earlier run had 1 Podman connect timeout in about 16,000. A 2-minute baseline without changes had 0 failures in about 7,000 requests on each host, and repeated runs had none. These are isolated, differ from the systematic Finding 8, and are not attributed to either runtime.
+8. **Caddy's ACME solvers break requests on a shared socket; fixed with a bind-host filter.** With socket activation, a request to an *existing* site occasionally failed while a new certificate was issued. Errors were `tlsv1 alert no application protocol`, and after disabling TLS-ALPN-01, `wrong version number`: plain HTTP on the HTTPS port. `caddy adapt` showed the cause: the Caddyfile adapter sets `"challenges": {"bind_host": "fd/4"}`, so Caddy's challenge solvers accept on the same socket as the sites while they run (Evidence, block 10). The Caddyfile has no option to change that. The playbook renders the Caddyfile to JSON and sets the bind host to 127.0.0.1 inside the container. The HTTP-01 challenge is still answered by the fd/3 server. Before the fix: 3 of 2,570 requests failed during 8 issuances. After: 0 of 3,418 in a manual test and 0 of 10,268 in `issuance-under-load.sh` (Evidence, block 4). Renewals happen every ~60 days for every name, so without the fix every renewal would briefly break HTTPS for all sites on the host. Docker+Caddy does not need the filter, because it uses normal listeners.
+9. **Single connection failures appeared on both runtimes during container changes and did not reproduce.** The final run had none (0 of 10,268 on Podman and 0 of 8,228 on Docker during issuance). The previous full run had 1 refused Docker connection in 8,215, and an earlier one 1 Podman connect timeout in about 16,000. A 2-minute baseline without changes had 0 failures in about 7,000 requests on each host, and repeated runs had none. These are isolated, differ from the systematic Finding 8, and are not attributed to either runtime.
 10. **Docker + Compose needed none of the workarounds in Findings 3–8.** The price of Docker is the root daemon and its surroundings (Alternatives), not reliability.
-11. **Reboot and idempotency on the recommended setup.** With Podman + Caddy and Docker + Caddy running, all routes answered 200 again within 5 s after both hosts restarted, client address intact. A second run of every playbook reported `changed=0` on both hosts (Evidence, block 8).
+11. **Reboot and idempotency on the recommended setup.** With Podman + Caddy and Docker + Caddy running, all routes answered 200 again within 6 s after both hosts restarted, client address intact. A second run of every playbook reported `changed=0` on both hosts (Evidence, block 8).
 12. **Switching proxy needs routes for every stack.** In a run that started with Traefik and switched to Caddy, Caddy came up with no HTTPS sites, because route files had only been written while Caddy was the proxy. Connections then queued on the socket unanswered. `stack.yml` now writes the Caddy route file for every stack, whichever proxy runs.
 
 ## Evidence
 
-Files 04–16 in [`lab/004-container-platform/evidence/`](../../lab/004-container-platform/evidence/) were produced by `run-spike.sh` from an empty lab on 2026-12-21, on the code in this PR, and file 15 by `upstream-status.sh` the same day. Block 10 is the exception: historical output from before the fixes (see there).
+Files 04–14, 16 and 17 in [`lab/004-container-platform/evidence/`](../../lab/004-container-platform/evidence/) were produced by `run-spike.sh` from an empty lab on 2026-12-21, on the code in this PR, and file 15 by `upstream-status.sh` the same day. Block 10 is the exception: historical output from before the fixes (see there).
 
 Block 1: versions (`evidence/12-resources.txt`, `evidence/15-upstream.txt`):
 
@@ -141,10 +143,10 @@ Block 2: every route with Traefik, then after switching to Caddy (`evidence/04-c
 
 ```text
 client address of this machine on the lab network: 10.77.0.1/24
-whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd X-Forwarded-For: 10.77.0.1
-site.podman.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd
-whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd X-Forwarded-For: 10.77.0.1
-site.docker.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
+site.podman.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7
+whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
+site.docker.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7
 ```
 
 `verify=0` means curl verified the chain against Pebble's root only.
@@ -153,54 +155,53 @@ Block 3: add and remove `kuma` while the other stacks are under load, Podman + C
 
 ```text
 == containers before
-proxy 07dead1780c3 1797838583
-site ff352b2203c7 1797838322
-whoami f846fde59039 1797838298
-== add kuma (08:36:48.830439016)
+proxy 0675834f35a9 1797841440
+site d77898c606ef 1797841191
+whoami d7c7c761001f 1797841166
+== add kuma (09:24:25.084101500)
 host-podman                : ok=15   changed=6    unreachable=0    failed=0    skipped=8 ...
 new stack answers: 302
-kuma cd43aa2509de 1797838618
+kuma 53fd2f74d77b 1797841474
 ...
-== remove kuma (08:37:12.071104595)
+== remove kuma (09:24:48.238973438)
 host-podman                : ok=14   changed=5    unreachable=0    failed=0    skipped=9 ...
 removed stack answers: 000
 == containers after
-proxy 07dead1780c3 1797838583
-site ff352b2203c7 1797838322
-whoami f846fde59039 1797838298
+proxy 0675834f35a9 1797841440
+site d77898c606ef 1797841191
+whoami d7c7c761001f 1797841166
 == other stacks unchanged (diff of names, IDs, start times; empty means identical)
 identical
 == requests to the other stacks during add+remove
-status 200: 550 of 550
+status 200: 547 of 547
 ```
 
 ```text
-05-demo-podman-traefik.txt: identical   status 200: 975 of 975     (removed stack answers: 404)
-05-demo-docker-traefik.txt: identical   status 200: 1178 of 1178   (removed stack answers: 404)
-08-demo-docker-caddy.txt:   identical   status 200: 446 of 446     (removed stack answers: 000)
+05-demo-podman-traefik.txt: identical   status 200: 977 of 977     (removed stack answers: 404)
+05-demo-docker-traefik.txt: identical   status 200: 1052 of 1052   (removed stack answers: 404)
+08-demo-docker-caddy.txt:   identical   status 200: 452 of 452     (removed stack answers: 000)
 ```
 
 Block 4: five new certificates under load with Caddy (`evidence/16-issuance-podman-caddy.txt`, `evidence/16-issuance-docker-caddy.txt`):
 
 ```text
-iss1-1797838679.podman.lab.test: new certificate, answers 200
+iss1-1797841535.podman.lab.test: new certificate, answers 200
 ...
-iss5-1797838837.podman.lab.test: new certificate, answers 200
+iss5-1797841689.podman.lab.test: new certificate, answers 200
 == requests to site.podman.lab.test during 5 issuances
-status 200: 10241 of 10241
+status 200: 10268 of 10268
 
-iss1-1797838879.docker.lab.test: new certificate, answers 200
+iss1-1797841728.docker.lab.test: new certificate, answers 200
 ...
+iss5-1797841852.docker.lab.test: new certificate, answers 200
 == requests to site.docker.lab.test during 5 issuances
-status 000: 1 of 8215
-status 200: 8214 of 8215
-  not 200: 08:43:48.664740094 000 Failed to connect to site.docker.lab.test:443 after 0 ms: Could not connect to server
+status 200: 8228 of 8228
 ```
 
 Block 5: real HTTP-01 validation of each new name (`evidence/13-acme-validations.txt`, 22 validations and 22 certificates in the run):
 
 ```text
-07:38:16 Attempting to validate w/ HTTP: http://iss1-1797838679.podman.lab.test:80/.well-known/acme-challenge/wvm-fmfdie2ea3GQ9Ukb30LLEa7OjX5U35FspMdkfMQ
+08:19:33 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/8JzitY3vZSQv49qwawWhYT_5B6zmza6K5roFPJyCWfc
 ... authz ... set VALID by completed challenge ...
 ... Issued certificate serial ... for order ...
 ```
@@ -214,16 +215,22 @@ kuma_data  proxy_data  site_data  proxy-data  site-data  kuma-data
 proxy_data  site_data  proxy-data  site-data
 ```
 
-Block 7: ports on the Podman host (`evidence/14-ports.txt`):
+Block 7: ports on the Podman host (`evidence/14-ports.txt`), then a restart of `nftables.service` (`evidence/17-nftables-reload.txt`):
 
 ```text
 table inet freehold_ports {
-	chain prerouting { type nat hook prerouting priority dstnat; policy accept;
-		tcp dport 80 redirect to :8080
-		tcp dport 443 redirect to :8443 }
-	chain output { ... fib daddr type local tcp dport 80 redirect to :8080 ... }
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		fib daddr type local tcp dport 80 redirect to :8080
+		fib daddr type local tcp dport 443 redirect to :8443
+	}
+	chain output {
+		type nat hook output priority dstnat; policy accept;
+		fib daddr type local tcp dport 80 redirect to :8080
+		fib daddr type local tcp dport 443 redirect to :8443
+	}
 }
-LISTEN 0 4096 *:8080 *:* users:(("caddy",...),("conmon",...),("aardvark-dns",...),("systemd",pid=1118,fd=44))
+LISTEN 0 4096 *:8080 *:* users:(("caddy",...),("conmon",...),("aardvark-dns",...),("systemd",pid=1126,fd=48))
 == can the service account bind the DC's ports, or the proxy's high ports?
 88 bind refused: Permission denied
 389 bind refused: Permission denied
@@ -231,26 +238,40 @@ LISTEN 0 4096 *:8080 *:* users:(("caddy",...),("conmon",...),("aardvark-dns",...
 636 bind refused: Permission denied
 3268 bind allowed
 8081 bind allowed
+== forwarded traffic is not redirected
+route on the client: 10.77.0.12 via 10.77.0.11 dev eth0 src 10.77.0.20 uid 0
+forwarded via host-podman: whoami.docker.lab.test http=200 verify=0
+redirect rules on host-podman that match only local destinations: 4
+
+== the redirect survives nftables.service (Debian's config starts with 'flush ruleset')
+flush ruleset
+table inet filter
+table inet freehold_ports
+active
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
+whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
 ```
 
 Block 8: idempotency, reboot, resources and auto-update with Caddy running (`evidence/10-idempotency.txt`, `evidence/11-reboot.txt`, `evidence/12-resources.txt`):
 
 ```text
 == second run of every playbook (idempotency)      host.yml, proxy.yml -e proxy=caddy, stack.yml x2
-host-docker : ok=6 changed=0 ... failed=0          host-podman : ok=11 changed=0 ... failed=0
+host-docker : ok=7 changed=0 ... failed=0          host-podman : ok=13 changed=0 ... failed=0
 host-docker : ok=8 changed=0 ... failed=0          host-podman : ok=21 changed=0 ... failed=0
 host-docker : ok=9 changed=0 ... failed=0          host-podman : ok=14 changed=0 ... failed=0   (x2)
 
-all routes answer 200 again 5 s after the reboot was issued
-whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6f60dd X-Forwarded-For: 10.77.0.1
+all routes answer 200 again 6 s after the reboot was issued
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
 
-== Docker host: daemons (RSS MiB)     54.1 containerd   103.5 dockerd   4 x ~8 docker-proxy
-== Podman host: helpers (RSS MiB)     27.4 pasta   3.8 aardvark-dns   3 x 2.4 conmon   0.7 catatonit
-== containers                         proxy (Caddy) 15.85 MB on Podman, 16.01 MiB on Docker
-== podman auto-update --dry-run
-proxy.service   ... docker.io/library/caddy:2.11-alpine  registry    false
-site.service    ... docker.io/library/nginx:1.29-alpine  registry    false
+== Docker host: daemons (RSS MiB)     51.9 containerd   98.7 dockerd   4 x ~8 docker-proxy
+== Podman host: helpers (RSS MiB)     27.4 pasta   4.0 aardvark-dns   3 x ~2.4 conmon   0.7 catatonit
+== containers                         proxy (Caddy) 15.77 MB on Podman, 15.98 MiB on Docker
+== podman auto-update timer
+NEXT                        LEFT LAST                        PASSED UNIT                     ACTIVATES
+Tue 2026-12-22 00:07:48 UTC  15h Mon 2026-12-21 08:17:42 UTC      - podman-auto-update.timer podman-auto-update.service
+== podman auto-update --dry-run                    (proxy.service absent: Caddy is pinned, no AutoUpdate)
 whoami.service  ... docker.io/traefik/whoami:v1.11.0     registry    false
+site.service    ... docker.io/library/nginx:1.29-alpine  registry    false
 ```
 
 Block 9: upstream status and Debian candidates (`evidence/15-upstream.txt`):
@@ -303,6 +324,9 @@ Error: netavark: nftables error: unable to execute nft: No such file or director
 
 # Finding 4: the lab host before pinning the sysctl (Docker's container default), service account binds:
 88 bind allowed   389 bind allowed   445 bind allowed   636 bind allowed
+#   the first redirect rule without 'fib daddr type local' in prerouting (forward-check.sh):
+		tcp dport 443 redirect to :8443
+forwarded via host-podman: whoami.docker.lab.test http=000 verify=1   (host-podman's Caddy answered, wrong certificate)
 ```
 
 Lint of the lab code: `shellcheck` clean on all scripts, `yamllint` (CI rules) clean, and `ansible-lint` passed at the `production` profile ("Passed: 0 failure(s), 0 warning(s) in 23 files").
@@ -325,7 +349,8 @@ Concrete rules for later service tasks:
 - One directory per stack (`~/.config/containers/systemd/<stack>/`) and one route file per stack (`~/proxy/config/sites/<stack>.caddy`, with `bind fd/4`). Volume names are prefixed with the stack name. Removal keeps volumes unless explicitly purged.
 - The front container of a stack joins the shared `proxy` network. Databases and caches go on a stack-internal network (a `.network` quadlet in the stack directory) and never on `proxy`.
 - Never publish ports from rootless containers that need the client address. Use socket activation. Never lower `ip_unprivileged_port_start`.
-- Pin image tags per minor version (as `caddy:2.11-alpine`) and let `podman auto-update` follow them. Major upgrades go through Ansible and review. Re-run `issuance-under-load.sh` on every Caddy upgrade, because the bind-host filter depends on the Caddyfile adapter.
+- Pin app images per minor version (as `nginx:1.29-alpine`) with `AutoUpdate=registry`, and let the daily `podman-auto-update.timer` follow them. Major upgrades go through Ansible and review. The proxy is the exception: Caddy is pinned to an exact version without auto-update, and each upgrade must pass `issuance-under-load.sh`, because the bind-host filter depends on the Caddyfile adapter.
+- Do not enable an nftables configuration that touches the `freehold_ports` table; the redirect unit reloads it after `nftables.service`. #3 owns the host firewall and must keep that order.
 - Harden every container: `NoNewPrivileges=true` is in the templates. Each service task should also try `DropCapability=ALL` with only the capabilities it needs, and `ReadOnly=true` with explicit writable volumes, and record what the image needs.
 - Every stack has a Caddy route file whichever proxy runs (Finding 12). After changing the route template, re-run `stack.yml` for each stack. The real structure in #3 should have one play that applies all stacks.
 
@@ -333,7 +358,7 @@ If #5 picks a distribution with a current Podman (Fedora/CentOS Stream family, o
 
 ## Long-term consequences
 
-- **Upgrades:** Podman follows the base OS release. On Debian 13 that means Podman 5.4 until Debian 14. New quadlet features and upstream bug fixes (like aardvark-dns 2.1.0) arrive with the OS upgrade, not before. Each OS upgrade must be tested with the stack playbooks, and `run-spike.sh` is a ready-made smoke test for that. Images update through `podman auto-update` within a pinned tag. Caddy updates the same way, and each Caddy upgrade must pass `issuance-under-load.sh` because of the bind-host filter.
+- **Upgrades:** Podman follows the base OS release. On Debian 13 that means Podman 5.4 until Debian 14. New quadlet features and upstream bug fixes (like aardvark-dns 2.1.0) arrive with the OS upgrade, not before. Each OS upgrade must be tested with the stack playbooks, and `run-spike.sh` is a ready-made smoke test for that. App images update daily through `podman-auto-update.timer` within a pinned minor tag. Caddy does not: it is pinned to an exact version, and each upgrade is an Ansible change that must pass `issuance-under-load.sh` because of the bind-host filter. That means Caddy security releases need someone to act; #7 should watch Caddy releases.
 - **Security patching:** Debian gives Podman, netavark and aardvark-dns only limited security support (Go/Rust, fixes mostly through point releases). A container-runtime vulnerability may therefore stay unpatched on Debian 13 hosts for weeks. #5 must either accept that, pick a base OS with faster runtime updates, or take Podman from another source. Docker CE would patch faster but keeps the root daemon.
 - **Backup/restore (#6):** volumes live in `~freehold/.local/share/containers/storage/volumes/`. Files inside are owned by subordinate UIDs (for example 100999), so backups must store numeric ownership and restores must run as root or through `podman unshare`. Configuration is fully reproducible from Ansible, so only volumes need backing up. The Caddy `proxy-data` volume holds certificates and the ACME account; losing it only means re-issuing them, which is subject to Let's Encrypt rate limits for many names.
 - **Security:** container escapes land as an unprivileged user. Ports below 1024 stay root-only (kernel default, pinned), so the service account cannot take over Kerberos/LDAP/SMB ports (88, 389, 445, 464, 636) while samba is down. Remaining exposure:
@@ -352,8 +377,8 @@ If #5 picks a distribution with a current Podman (Fedora/CentOS Stream family, o
 ## Acceptance criteria
 
 - [x] Compare Docker + Compose with Podman (quadlets): stability, rootless, systemd integration, Ansible support — evidence: Alternatives considered; Findings 1, 3–4, 6–7, 9–11; Evidence blocks 1, 3, 7, 8, 9, 10 (both runtimes run the same stacks with Ansible, `changed=0` on re-run, 5 s reboot recovery, Podman's issues found and fixed, Debian's security-support limits)
-- [x] Compare Traefik vs Caddy as reverse proxy with automatic TLS — evidence: Alternatives considered; Findings 2, 5, 8, 12; Evidence blocks 2, 4, 5 (22 certificates issued via real HTTP-01 by both proxies on both runtimes; Caddy's solver issue under socket activation found, fixed, and tested with 0 of 10,241 failed requests)
-- [x] Show adding and removing one service (stack) without touching the others — evidence: Finding 1; Evidence blocks 3 and 6 (all four combinations: other containers' IDs and start times identical, 0 failed requests out of 446–1178 per run, volumes kept unless purged); reproducible with `demo-add-remove.sh`
+- [x] Compare Traefik vs Caddy as reverse proxy with automatic TLS — evidence: Alternatives considered; Findings 2, 5, 8, 12; Evidence blocks 2, 4, 5 (22 certificates issued via real HTTP-01 by both proxies on both runtimes; Caddy's solver issue under socket activation found, fixed, and tested with 0 of 10,268 failed requests)
+- [x] Show adding and removing one service (stack) without touching the others — evidence: Finding 1; Evidence blocks 3 and 6 (all four combinations: other containers' IDs and start times identical, 0 failed requests out of 452–1052 per run, volumes kept unless purged); reproducible with `demo-add-remove.sh`
 - [x] Write-up in docs/spikes/ with a recommendation — evidence: this file, section Recommendation (rootless Podman quadlets + socket-activated Caddy on high ports with nftables redirect and per-stack route files)
 
 ## Open questions

@@ -1,25 +1,25 @@
 == containers before
-proxy ab129530e0e9 1797838272
-site ff352b2203c7 1797838322
-whoami f846fde59039 1797838298
-== add kuma (08:32:31.206144225)
+proxy ad82b3763c67 1797841140
+site d77898c606ef 1797841191
+whoami d7c7c761001f 1797841166
+== add kuma (09:20:19.692078305)
 PLAY RECAP *********************************************************************
 host-podman                : ok=10   changed=4    unreachable=0    failed=0    skipped=10   rescued=0    ignored=0   
 new stack answers: 302
-kuma 3d575d525d3b 1797838417
-proxy ab129530e0e9 1797838272
-site ff352b2203c7 1797838322
-whoami f846fde59039 1797838298
-== remove kuma (08:33:48.478809071)
+kuma 8b3f1ed861d2 1797841288
+proxy ad82b3763c67 1797841140
+site d77898c606ef 1797841191
+whoami d7c7c761001f 1797841166
+== remove kuma (09:21:36.701543877)
 PLAY RECAP *********************************************************************
 host-podman                : ok=9    changed=3    unreachable=0    failed=0    skipped=11   rescued=0    ignored=0   
 removed stack answers: 404
-== done (08:33:57.631012588)
+== done (09:21:45.745931116)
 == containers after
-proxy ab129530e0e9 1797838272
-site ff352b2203c7 1797838322
-whoami f846fde59039 1797838298
+proxy ad82b3763c67 1797841140
+site d77898c606ef 1797841191
+whoami d7c7c761001f 1797841166
 == other stacks unchanged (diff of names, IDs, start times; empty means identical)
 identical
 == requests to the other stacks during add+remove
-status 200: 975 of 975
+status 200: 977 of 977
