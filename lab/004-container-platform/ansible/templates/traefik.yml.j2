@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible. Routes come from container labels (docker provider).
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+    http:
+      tls:
+        certResolver: acme
+providers:
+  docker:
+    endpoint: unix:///var/run/docker.sock
+    exposedByDefault: false
+    network: proxy
+certificatesResolvers:
+  acme:
+    acme:
+      email: {{ acme_email }}
+      caServer: {{ acme_directory }}
+      storage: /data/acme.json
+      httpChallenge:
+        entryPoint: web
+log:
+  level: INFO

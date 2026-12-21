@@ -4,3 +4,7 @@ Affärsidé*.md
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Lab artefacts (spike #4): downloaded collections and the per-run Pebble CA
+lab/*/ansible/collections/
+lab/*/pebble/pebble.minica.pem

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: stack {{ stack }}.
+name: {{ stack }}
+services:
+  app:
+    image: {{ stack_def.image }}
+    container_name: {{ stack }}
+    restart: unless-stopped
+    networks: [proxy]
+{% if stack_def.volumes %}
+    volumes:
+{% for vol, path in stack_def.volumes.items() %}
+      - {{ vol }}:{{ path }}
+{% endfor %}
+{% endif %}
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.{{ stack }}.rule: Host(`{{ stack }}.{{ domain }}`)
+      traefik.http.services.{{ stack }}.loadbalancer.server.port: "{{ stack_def.port }}"
+networks:
+  proxy:
+    external: true
+{% if stack_def.volumes %}
+volumes:
+{% for vol in stack_def.volumes %}
+  {{ vol }}:
+{% endfor %}
+{% endif %}

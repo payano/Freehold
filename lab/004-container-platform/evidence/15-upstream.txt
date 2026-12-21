@@ -1,0 +1,19 @@
+== GitHub (2026-12-21)
+caddyserver/caddy                archived=False licence=Apache-2.0 v2.11.9 2026-11-05
+traefik/traefik                  archived=False licence=MIT v3.8.3 2026-12-17
+podman-container-tools/podman    archived=False licence=Apache-2.0 v6.2.1 2026-11-24
+containers/aardvark-dns          archived=False licence=Apache-2.0 v2.1.0 2026-08-06
+moby/moby                        archived=False licence=Apache-2.0 docker-v29.10.2 2026-12-10
+docker/compose                   archived=False licence=Apache-2.0 v5.8.1 2026-11-27
+containrrr/watchtower            archived=True licence=Apache-2.0 v1.7.1 2023-11-11
+letsencrypt/pebble               archived=False licence=MPL-2.0 v2.10.3 2026-11-11
+== aardvark-dns fd fix (PR #710)
+close inherited file descriptors on startup merged 2026-06-23T17:59:52Z
+== Debian 13 candidates, with trixie-backports enabled
+podman         5.4.2+ds1-2+b2
+netavark       1.14.0-2
+aardvark-dns   1.14.0-3
+passt          0.0~git20250503.587980c-2+deb13u1
+docker.io      26.1.5+dfsg1-9+deb13u1+b1
+containerd     1.7.24~ds1-6+deb13u2
+caddy          2.6.2-12+deb13u1

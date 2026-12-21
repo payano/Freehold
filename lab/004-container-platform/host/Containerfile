@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lab stand-in for a Freehold host VM: Debian 13 booting systemd as PID 1.
+# Lab only: it runs privileged so that a container runtime can nest inside it.
+# Production hosts are real VMs (see #2); nothing here is a production setting.
+FROM docker.io/library/debian:trixie
+ENV container=docker DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends systemd systemd-sysv dbus dbus-user-session \
+      python3 sudo ca-certificates curl iproute2 procps \
+ && apt-get clean && rm -rf /var/lib/apt/lists/* \
+ && systemctl mask getty.target console-getty.service systemd-modules-load.service \
+ && printf '[Unit]\nDescription=Make / a shared mount (a VM has this by default)\nDefaultDependencies=no\n[Service]\nType=oneshot\nExecStart=/bin/mount --make-rshared /\n[Install]\nWantedBy=sysinit.target\n' \
+      > /etc/systemd/system/lab-rshared.service \
+ && printf '[Unit]\nDescription=Network is configured by the lab (networkd-wait-online does this on a VM)\nBefore=network-online.target\n[Service]\nType=oneshot\nExecStart=/bin/true\n[Install]\nWantedBy=network-online.target\n' \
+      > /etc/systemd/system/lab-network-online.service \
+ && systemctl enable lab-rshared.service lab-network-online.service
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

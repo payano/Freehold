@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: reverse proxy ({{ proxy }}), rootless.
+[Unit]
+Description=Freehold reverse proxy ({{ proxy }})
+
+[Container]
+ContainerName=proxy
+Image={{ proxy_images[proxy] }}
+Network=proxy.network
+{% for name, ip in lab_extra_hosts.items() %}
+AddHost={{ name }}:{{ ip }}
+{% endfor %}
+Volume=proxy-data:/data
+{% if proxy == 'caddy' %}
+Volume=%h/proxy/config:/etc/caddy:ro
+Exec=caddy run --config /etc/caddy/caddy.json
+{% else %}
+Volume=%h/proxy/config:/etc/traefik:ro
+Volume=%t/podman/podman.sock:/var/run/docker.sock
+Environment=LEGO_CA_CERTIFICATES=/etc/traefik/acme-root.pem
+{% endif %}
+{% if proxy != 'caddy' %}
+AutoUpdate=registry
+{% endif %}
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: systemd owns the listening socket and hands it to the
+# rootless proxy container, which keeps the real client address.
+[Socket]
+{% for s in item.listen %}
+ListenStream={{ s }}
+{% endfor %}
+{% if item.fdname is defined %}
+FileDescriptorName={{ item.fdname }}
+{% endif %}
+Service=proxy.service
+
+[Install]
+WantedBy=sockets.target

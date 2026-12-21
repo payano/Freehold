@@ -11,6 +11,7 @@ A hosted, open-source workplace for small organisations: one account for Windows
 | [`docs/spikes/`](docs/spikes/) | Spike write-ups: a question answered in the lab, ending in a recommendation |
 | [`docs/decisions/`](docs/decisions/) | Decision records: options compared, the choice and its long-term consequences |
 | [`docs/builds/`](docs/builds/) | Build write-ups for code in this repo: design, how to run, verification |
+| [`lab/`](lab/) | Lab code behind spikes, one folder per issue (`NNN-short-name/`), with the evidence it produced |
 | [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) | Issue templates for Spike and Decision tasks |
 | [`scripts/`](scripts/) | Task helper (`tasks.py`), quality gate (`gate.py`) and write-up checker (`check_docs.py`) |
 

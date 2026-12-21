@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: load the 80/443 -> proxy port redirect.
+[Unit]
+Description=Freehold: redirect HTTP/HTTPS to the rootless reverse proxy
+After=nftables.service
+# Debian's /etc/nftables.conf starts with "flush ruleset", and both its
+# ExecStart and ExecReload load it. PartOf= follows a stop/restart of
+# nftables.service, ReloadPropagatedFrom= follows a reload; either way the
+# table is loaded again after the flush. A manual "nft -f /etc/nftables.conf"
+# is not seen by systemd: restart this unit afterwards.
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/freehold/port-redirect.nft
+ExecReload=/usr/sbin/nft -f /etc/freehold/port-redirect.nft
+ExecStop=/usr/sbin/nft destroy table inet freehold_ports
+
+[Install]
+WantedBy=multi-user.target

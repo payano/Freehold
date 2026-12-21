@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Rootless Caddy runs from JSON: render the Caddyfile and route files with
+# `caddy adapt`, then fix the ACME solvers' bind host (files/caddy_challenge_bind.py).
+- name: Install the challenge bind filter
+  ansible.builtin.copy:
+    src: caddy_challenge_bind.py
+    dest: "{{ proxy_dir }}/caddy_challenge_bind.py"
+    owner: "{{ svc_user }}"
+    mode: "0755"
+
+- name: Render the Caddyfile to JSON
+  become: true
+  become_user: "{{ svc_user }}"
+  environment: "{{ user_env }}"
+  ansible.builtin.shell: |
+    set -o pipefail
+    podman run --rm --network none -v {{ proxy_dir }}/config:/etc/caddy:ro {{ proxy_images.caddy }} \
+      caddy adapt --config /etc/caddy/Caddyfile | python3 {{ proxy_dir }}/caddy_challenge_bind.py
+  args:
+    executable: /bin/bash
+  register: caddy_json
+  changed_when: false
+
+- name: Caddy JSON configuration
+  ansible.builtin.copy:
+    content: "{{ caddy_json.stdout }}\n"
+    dest: "{{ proxy_dir }}/config/caddy.json"
+    owner: "{{ svc_user }}"
+    mode: "0644"
+  notify: Reload Caddy

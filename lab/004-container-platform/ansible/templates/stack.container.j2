@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: stack {{ stack }}, rootless.
+[Unit]
+Description=Freehold stack {{ stack }}
+
+[Container]
+ContainerName={{ stack }}
+Image={{ stack_def.image }}
+Network=proxy.network
+{% for vol, path in stack_def.volumes.items() %}
+Volume={{ stack }}-{{ vol }}:{{ path }}
+{% endfor %}
+Label=traefik.enable=true
+Label=traefik.http.routers.{{ stack }}.rule=Host(`{{ stack }}.{{ domain }}`)
+Label=traefik.http.services.{{ stack }}.loadbalancer.server.port={{ stack_def.port }}
+AutoUpdate=registry
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

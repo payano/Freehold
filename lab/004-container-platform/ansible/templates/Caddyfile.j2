@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible. One file per stack in sites/, picked up by the import below.
+{
+	email {{ acme_email }}
+	# HTTP-01 only, answered by the fd/3 server below. TLS-ALPN-01 is not needed.
+	cert_issuer acme {
+		dir {{ acme_directory }}
+		trusted_roots /etc/caddy/acme-root.pem
+		disable_tlsalpn_challenge
+	}
+{% if runtime == 'podman' %}
+	# HTTP and HTTPS arrive on systemd sockets handed in as fd 3 and 4
+	# (proxy.socket), so the client address reaches Caddy unchanged; each site
+	# binds fd/4. The adapter copies that bind into the ACME solvers' bind host,
+	# which made the solvers answer HTTPS clients during issuance (seen in the
+	# lab). The fix is not here: tasks/caddy-render.yml renders this file to
+	# JSON and files/caddy_challenge_bind.py moves the solvers to 127.0.0.1.
+	# HTTP/3 would need its own ListenDatagram socket, so only h1 and h2 are served.
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+{% endif %}
+}
+{% if runtime == 'podman' %}
+
+http:// {
+	bind fd/3
+	redir https://{host}{uri} 308
+}
+{% endif %}
+
+import /etc/caddy/sites/*.caddy

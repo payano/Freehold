@@ -1,0 +1,25 @@
+== containers before
+proxy 5b267ad0d2d8 1797845907
+site 868177a7cc1a 1797845957
+whoami dd87da4042e1 1797845932
+== add kuma (10:39:44.202901624)
+PLAY RECAP *********************************************************************
+host-podman                : ok=10   changed=4    unreachable=0    failed=0    skipped=10   rescued=0    ignored=0   
+new stack answers: 302
+kuma 69294e764498 1797846047
+proxy 5b267ad0d2d8 1797845907
+site 868177a7cc1a 1797845957
+whoami dd87da4042e1 1797845932
+== remove kuma (10:40:55.859310486)
+PLAY RECAP *********************************************************************
+host-podman                : ok=9    changed=3    unreachable=0    failed=0    skipped=11   rescued=0    ignored=0   
+removed stack answers: 404
+== done (10:41:04.993069394)
+== containers after
+proxy 5b267ad0d2d8 1797845907
+site 868177a7cc1a 1797845957
+whoami dd87da4042e1 1797845932
+== other stacks unchanged (diff of names, IDs, start times; empty means identical)
+identical
+== requests to the other stacks during add+remove
+status 200: 906 of 906

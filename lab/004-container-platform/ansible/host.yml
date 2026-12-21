@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Prepare a host: container runtime and the service account that owns the stacks.
+- name: Prepare container host
+  hosts: all
+  vars_files: [vars/platform.yml]
+  tasks:
+    - name: Service account that owns the stacks
+      ansible.builtin.user:
+        name: "{{ svc_user }}"
+        shell: /bin/bash
+
+    - name: Look up the service account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ svc_user }}"
+
+    - name: Podman host
+      when: runtime == 'podman'
+      block:
+        - name: Install Podman and rootless helpers from Debian (aardvark-dns and nftables are only Recommends)
+          ansible.builtin.apt:
+            name: [podman, uidmap, passt, aardvark-dns, nftables, catatonit, dbus-user-session]
+            update_cache: true
+            install_recommends: false
+
+        # Ports below 1024 stay reserved for root: this host may also run the
+        # Samba AD DC (88, 389, 445, 464, 636, 3268/3269). The rootless proxy
+        # listens on high ports and nftables redirects 80/443 to them; a
+        # redirect keeps the client's source address.
+        - name: Keep ports below 1024 for root (the kernel default, pinned so nothing lowers it)
+          ansible.posix.sysctl:
+            name: net.ipv4.ip_unprivileged_port_start
+            value: "1024"
+            sysctl_file: /etc/sysctl.d/50-freehold-privileged-ports.conf
+
+        - name: Directory for Freehold host configuration
+          ansible.builtin.file:
+            path: /etc/freehold
+            state: directory
+            mode: "0755"
+
+        - name: Nftables rules that redirect 80/443 to the proxy's high ports
+          ansible.builtin.template:
+            src: port-redirect.nft.j2
+            dest: /etc/freehold/port-redirect.nft
+            mode: "0644"
+          register: redirect_rules
+
+        - name: Unit that loads the redirect at boot
+          ansible.builtin.template:
+            src: freehold-port-redirect.service.j2
+            dest: /etc/systemd/system/freehold-port-redirect.service
+            mode: "0644"
+          register: redirect_unit
+
+        - name: Load the redirect now and at boot
+          ansible.builtin.systemd_service:
+            name: freehold-port-redirect.service
+            state: "{{ 'restarted' if redirect_rules is changed or redirect_unit is changed else 'started' }}"
+            enabled: true
+            daemon_reload: "{{ redirect_unit is changed }}"
+
+        - name: Reach network-online.target at boot (rootless quadlets wait for it, see podman-systemd.unit(5))
+          ansible.builtin.file:
+            src: /usr/lib/systemd/system/network-online.target
+            dest: /etc/systemd/system/multi-user.target.wants/network-online.target
+            state: link
+
+        - name: Reach network-online.target now as well (otherwise each new rootless unit waits 90 s)
+          ansible.builtin.systemd_service:
+            name: network-online.target
+            state: started
+
+        - name: Keep the service account's user manager running without a login
+          ansible.builtin.command: loginctl enable-linger {{ svc_user }}
+          args:
+            creates: /var/lib/systemd/linger/{{ svc_user }}
+
+        - name: Daily image updates for stacks with AutoUpdate=registry (podman auto-update)
+          become: true
+          become_user: "{{ svc_user }}"
+          environment: "{{ user_env }}"
+          ansible.builtin.systemd_service:
+            name: podman-auto-update.timer
+            scope: user
+            state: started
+            enabled: true
+
+    - name: Docker host
+      when: runtime == 'docker'
+      block:
+        - name: Prerequisite for deb822_repository
+          ansible.builtin.apt:
+            name: python3-debian
+            update_cache: true
+
+        - name: Docker's apt repository (upstream packages, Debian's docker.io is 26.x)
+          ansible.builtin.deb822_repository:
+            name: docker
+            types: [deb]
+            uris: https://download.docker.com/linux/debian
+            suites: ["{{ ansible_facts['distribution_release'] }}"]
+            components: [stable]
+            signed_by: https://download.docker.com/linux/debian/gpg
+
+        - name: Install Docker Engine and the Compose plugin
+          ansible.builtin.apt:
+            name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+            update_cache: true
+            install_recommends: false
+
+        - name: Docker is running
+          ansible.builtin.systemd_service:
+            name: docker
+            state: started
+            enabled: true

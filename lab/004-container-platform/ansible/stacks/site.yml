@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+image: docker.io/library/nginx:1.29-alpine
+port: 80
+volumes:
+  data: /usr/share/nginx/html

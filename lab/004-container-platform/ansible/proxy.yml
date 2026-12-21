@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Deploy the reverse proxy as its own stack.
+#   ansible-playbook proxy.yml -e proxy=caddy|traefik [-e state=absent]
+- name: Reverse proxy
+  hosts: all
+  vars_files: [vars/platform.yml]
+  vars:
+    state: present
+    sockets_listening: "{{ socket_status.results | default([]) | map(attribute='status.ActiveState') | reject('equalto', 'active') | list | length == 0 }}"
+  pre_tasks:
+    - name: Look up the service account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ svc_user }}"
+  tasks:
+    - name: Proxy config directory
+      ansible.builtin.file:
+        path: "{{ proxy_dir }}/config/sites"
+        state: directory
+        owner: "{{ svc_user if runtime == 'podman' else 'root' }}"
+        mode: "0755"
+
+    - name: CA that signs the lab ACME server
+      ansible.builtin.copy:
+        content: "{{ acme_ca_root }}"
+        dest: "{{ proxy_dir }}/config/acme-root.pem"
+        owner: "{{ svc_user if runtime == 'podman' else 'root' }}"
+        mode: "0644"
+
+    - name: Record which proxy this host runs (read by stack.yml)
+      ansible.builtin.copy:
+        content: "{{ proxy }}\n"
+        dest: "{{ proxy_dir }}/config/kind"
+        owner: "{{ svc_user if runtime == 'podman' else 'root' }}"
+        mode: "0644"
+
+    - name: Proxy static configuration
+      ansible.builtin.template:
+        src: "{{ 'Caddyfile.j2' if proxy == 'caddy' else 'traefik.yml.j2' }}"
+        dest: "{{ proxy_dir }}/config/{{ 'Caddyfile' if proxy == 'caddy' else 'traefik.yml' }}"
+        owner: "{{ svc_user if runtime == 'podman' else 'root' }}"
+        mode: "0644"
+
+    - name: Render Caddy JSON before the rootless proxy starts
+      when: proxy == 'caddy' and runtime == 'podman' and state == 'present'
+      ansible.builtin.include_tasks: tasks/caddy-render.yml
+
+    - name: Rootless Podman proxy (quadlet)
+      when: runtime == 'podman'
+      become: true
+      become_user: "{{ svc_user }}"
+      environment: "{{ user_env }}"
+      block:
+        - name: Podman API socket for Traefik's label discovery
+          ansible.builtin.systemd_service:
+            name: podman.socket
+            scope: user
+            state: "{{ 'started' if proxy == 'traefik' and state == 'present' else 'stopped' }}"
+            enabled: "{{ proxy == 'traefik' and state == 'present' }}"
+
+        - name: Are the wanted proxy's sockets already listening
+          ansible.builtin.systemd_service:
+            name: "{{ item.name }}.socket"
+            scope: user
+          loop: "{{ proxy_sockets[proxy] }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: socket_status
+
+        - name: Stop the proxy before removing it or switching proxy
+          # A running proxy holds the listening sockets it inherited, so it must
+          # stop before different socket units can bind ports 80 and 443.
+          when: state == 'absent' or not sockets_listening
+          ansible.builtin.systemd_service:
+            name: proxy.service
+            scope: user
+            state: stopped
+          failed_when: false
+
+        # aardvark-dns < 2.1.0 (Debian 13 has 1.14.0) inherits the activation
+        # sockets when the proxy starts it and keeps ports 80/443 bound after the
+        # proxy stops: https://github.com/podman-container-tools/podman/issues/27854
+        # netavark starts it again with the next container, so ending it here only
+        # pauses container name resolution until the proxy is back.
+        - name: End aardvark-dns so it releases inherited sockets (fixed in aardvark-dns 2.1.0)
+          when: state == 'absent' or not sockets_listening
+          ansible.builtin.command: pkill -x aardvark-dns
+          register: aardvark_kill
+          changed_when: aardvark_kill.rc == 0
+          failed_when: aardvark_kill.rc > 1
+
+        - name: Stop sockets that do not belong to the wanted proxy
+          ansible.builtin.systemd_service:
+            name: "{{ item.name }}.socket"
+            scope: user
+            state: stopped
+            enabled: false
+          loop: "{{ proxy_sockets.values() | flatten | rejectattr('name', 'in', wanted_sockets) }}"
+          loop_control:
+            label: "{{ item.name }}"
+          vars:
+            wanted_sockets: "{{ proxy_sockets[proxy] | map(attribute='name') | list if state == 'present' else [] }}"
+          failed_when: false
+
+        - name: Remove their unit files
+          ansible.builtin.file:
+            path: "{{ user_unit_dir }}/{{ item.name }}.socket"
+            state: absent
+          loop: "{{ proxy_sockets.values() | flatten | rejectattr('name', 'in', wanted_sockets) }}"
+          loop_control:
+            label: "{{ item.name }}"
+          vars:
+            wanted_sockets: "{{ proxy_sockets[proxy] | map(attribute='name') | list if state == 'present' else [] }}"
+
+        - name: User unit directory
+          when: state == 'present'
+          ansible.builtin.file:
+            path: "{{ user_unit_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Socket units for ports 80 and 443
+          when: state == 'present'
+          ansible.builtin.template:
+            src: proxy.socket.j2
+            dest: "{{ user_unit_dir }}/{{ item.name }}.socket"
+            mode: "0644"
+          loop: "{{ proxy_sockets[proxy] }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: proxy_socket_units
+
+        - name: Quadlet directory for the proxy
+          ansible.builtin.file:
+            path: "{{ quadlet_dir }}/proxy"
+            state: "{{ 'directory' if state == 'present' else 'absent' }}"
+            mode: "0755"
+
+        - name: Proxy network and container units
+          when: state == 'present'
+          ansible.builtin.template:
+            src: "{{ item }}.j2"
+            dest: "{{ quadlet_dir }}/proxy/{{ item }}"
+            mode: "0644"
+          loop: [proxy.network, proxy.container]
+          register: proxy_units
+
+        - name: Reload quadlets
+          ansible.builtin.systemd_service:
+            scope: user
+            daemon_reload: true
+
+        - name: Listen on the sockets
+          when: state == 'present'
+          ansible.builtin.systemd_service:
+            name: "{{ item.name }}.socket"
+            scope: user
+            state: started
+            enabled: true
+          loop: "{{ proxy_sockets[proxy] }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Start the proxy (restart when its definition changed)
+          when: state == 'present'
+          ansible.builtin.systemd_service:
+            name: proxy.service
+            scope: user
+            state: "{{ 'restarted' if proxy_units is changed or proxy_socket_units is changed else 'started' }}"
+
+    - name: Docker proxy (Compose)
+      when: runtime == 'docker'
+      block:
+        - name: Compose file
+          ansible.builtin.template:
+            src: proxy-compose.yaml.j2
+            dest: "{{ proxy_dir }}/compose.yaml"
+            mode: "0644"
+
+        - name: Proxy project
+          community.docker.docker_compose_v2:
+            project_src: "{{ proxy_dir }}"
+            state: "{{ state }}"
+
+  handlers:
+    - name: Reload Caddy
+      when: proxy == 'caddy' and state == 'present'
+      become: "{{ runtime == 'podman' }}"
+      become_user: "{{ svc_user }}"
+      environment: "{{ user_env }}"
+      ansible.builtin.command: "{{ proxy_exec }} caddy reload --config {{ caddy_config }}"
+      changed_when: true
