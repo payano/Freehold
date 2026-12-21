@@ -2,9 +2,23 @@
 #!/usr/sbin/nft -f
 
 flush ruleset
+ExecStart=/usr/sbin/nft -f /etc/nftables.conf
+ExecReload=/usr/sbin/nft -f /etc/nftables.conf
+== systemctl restart nftables.service
 table inet filter
 table inet freehold_ports
 active
 client address of this machine on the lab network: 10.77.0.1/24
-whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
-whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 074ea7 X-Forwarded-For: 10.77.0.1
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6818fa X-Forwarded-For: 10.77.0.1
+whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6818fa X-Forwarded-For: 10.77.0.1
+== systemctl reload nftables.service
+table inet filter
+table inet freehold_ports
+active
+client address of this machine on the lab network: 10.77.0.1/24
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6818fa X-Forwarded-For: 10.77.0.1
+whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 6818fa X-Forwarded-For: 10.77.0.1
+== manual 'nft -f /etc/nftables.conf' (systemd does not see it), then restart the redirect unit
+table inet filter
+table inet filter
+table inet freehold_ports

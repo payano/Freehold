@@ -3,9 +3,13 @@
 [Unit]
 Description=Freehold: redirect HTTP/HTTPS to the rootless reverse proxy
 After=nftables.service
-# Debian's /etc/nftables.conf starts with "flush ruleset": restart with
-# nftables.service so the table is loaded again after it.
+# Debian's /etc/nftables.conf starts with "flush ruleset", and both its
+# ExecStart and ExecReload load it. PartOf= follows a stop/restart of
+# nftables.service, ReloadPropagatedFrom= follows a reload; either way the
+# table is loaded again after the flush. A manual "nft -f /etc/nftables.conf"
+# is not seen by systemd: restart this unit afterwards.
 PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
 Before=network-pre.target
 Wants=network-pre.target
 
@@ -13,6 +17,7 @@ Wants=network-pre.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/freehold/port-redirect.nft
+ExecReload=/usr/sbin/nft -f /etc/freehold/port-redirect.nft
 ExecStop=/usr/sbin/nft destroy table inet freehold_ports
 
 [Install]

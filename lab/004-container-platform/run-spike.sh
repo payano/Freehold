@@ -111,8 +111,14 @@ for port in (88, 389, 445, 636, 3268, 8081):
 # "flush ruleset", which also removes the NAT rules Docker's embedded DNS needs
 # inside the lab container (a VM has none). The host is restarted afterwards.
 { echo "== the redirect survives nftables.service (Debian's config starts with 'flush ruleset')"
-  docker exec host-podman sh -c 'head -3 /etc/nftables.conf; systemctl enable --now nftables.service >/dev/null 2>&1; systemctl restart nftables.service; sleep 1; nft list tables; systemctl is-active freehold-port-redirect.service'
-  ./check.sh whoami
+  docker exec host-podman sh -c 'head -3 /etc/nftables.conf; grep -E "^Exec(Start|Reload)=" /lib/systemd/system/nftables.service; systemctl enable --now nftables.service >/dev/null 2>&1'
+  for action in restart reload; do
+    echo "== systemctl $action nftables.service"
+    docker exec host-podman sh -c "systemctl $action nftables.service; sleep 1; nft list tables; systemctl is-active freehold-port-redirect.service"
+    ./check.sh whoami
+  done
+  echo "== manual 'nft -f /etc/nftables.conf' (systemd does not see it), then restart the redirect unit"
+  docker exec host-podman sh -c 'nft -f /etc/nftables.conf; nft list tables; systemctl restart freehold-port-redirect.service; nft list tables'
   docker exec host-podman systemctl disable --now nftables.service >/dev/null 2>&1
   docker restart -t 30 host-podman >/dev/null
 } >"$OUT/17-nftables-reload.txt" 2>&1

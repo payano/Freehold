@@ -13,8 +13,8 @@ table inet freehold_ports {
 	}
 }
 == listening sockets for HTTP(S) on host-podman
-LISTEN 0      4096   *:8080 *:* users:(("caddy",pid=4378,fd=15),("caddy",pid=4378,fd=3),("conmon",pid=4376,fd=3),("aardvark-dns",pid=4366,fd=3),("systemd",pid=1126,fd=48))
-LISTEN 0      4096   *:8443 *:* users:(("caddy",pid=4378,fd=19),("caddy",pid=4378,fd=4),("conmon",pid=4376,fd=4),("aardvark-dns",pid=4366,fd=4),("systemd",pid=1126,fd=50))
+LISTEN 0      4096   *:8080 *:* users:(("caddy",pid=4384,fd=16),("caddy",pid=4384,fd=3),("conmon",pid=4382,fd=3),("aardvark-dns",pid=4372,fd=3),("systemd",pid=1127,fd=63))
+LISTEN 0      4096   *:8443 *:* users:(("caddy",pid=4384,fd=20),("caddy",pid=4384,fd=4),("conmon",pid=4382,fd=4),("aardvark-dns",pid=4372,fd=4),("systemd",pid=1127,fd=64))
 == can the service account bind the DC's ports, or the proxy's high ports?
 88 bind refused: Permission denied
 389 bind refused: Permission denied

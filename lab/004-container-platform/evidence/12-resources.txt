@@ -1,32 +1,32 @@
 == Docker host: daemons (RSS MiB)
-  51.9 containerd
-  98.7 dockerd
-   8.5 docker-proxy
+  54.2 containerd
+  99.4 dockerd
+   8.7 docker-proxy
+   8.4 docker-proxy
+   6.5 docker-proxy
    8.6 docker-proxy
-   8.6 docker-proxy
-   6.7 docker-proxy
 == Docker host: containers
-proxy 15.98MiB / 23.19GiB
-site 7.289MiB / 23.19GiB
-whoami 2.766MiB / 23.19GiB
+proxy 15.88MiB / 23.19GiB
+site 7.281MiB / 23.19GiB
+whoami 2.773MiB / 23.19GiB
 == Podman host: helper processes of the service account (RSS MiB)
    0.7 catatonit
   27.4 pasta.avx2
-   4.0 aardvark-dns
-   2.5 conmon
+   3.8 aardvark-dns
    2.4 conmon
+   2.3 conmon
    2.4 conmon
 == Podman host: containers
-proxy 15.77MB / 24.9GB
-whoami 2.413MB / 24.9GB
+whoami 2.388MB / 24.9GB
 site 6.263MB / 24.9GB
+proxy 13.72MB / 24.9GB
 == podman auto-update timer
 NEXT                        LEFT LAST                        PASSED UNIT                     ACTIVATES
-Tue 2026-12-22 00:07:48 UTC  15h Mon 2026-12-21 08:17:42 UTC      - podman-auto-update.timer podman-auto-update.service
+Tue 2026-12-22 00:07:09 UTC  14h Mon 2026-12-21 09:37:14 UTC      - podman-auto-update.timer podman-auto-update.service
 == podman auto-update --dry-run
             UNIT            CONTAINER              IMAGE                                POLICY      UPDATED
-            whoami.service  5bab988d4f53 (whoami)  docker.io/traefik/whoami:v1.11.0     registry    false
-            site.service    7bce7f06b267 (site)    docker.io/library/nginx:1.29-alpine  registry    false
+            whoami.service  8d15f5e7c324 (whoami)  docker.io/traefik/whoami:v1.11.0     registry    false
+            site.service    25622cb76b88 (site)    docker.io/library/nginx:1.29-alpine  registry    false
 == versions
 docker 29.10.2
 Docker Compose version v5.8.1
