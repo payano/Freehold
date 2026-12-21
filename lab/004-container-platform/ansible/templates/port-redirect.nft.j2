@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: send HTTP/HTTPS to the rootless proxy's sockets.
+# Only this table is replaced; other nftables rules on the host are untouched.
+table inet freehold_ports
+destroy table inet freehold_ports
+table inet freehold_ports {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :{{ proxy_ports[0] }}
+		tcp dport 443 redirect to :{{ proxy_ports[1] }}
+	}
+	chain output {
+		type nat hook output priority dstnat; policy accept;
+		fib daddr type local tcp dport 80 redirect to :{{ proxy_ports[0] }}
+		fib daddr type local tcp dport 443 redirect to :{{ proxy_ports[1] }}
+	}
+}

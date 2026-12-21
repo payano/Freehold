@@ -1,0 +1,24 @@
+== nftables redirect on host-podman
+table inet freehold_ports {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 80 redirect to :8080
+		tcp dport 443 redirect to :8443
+	}
+
+	chain output {
+		type nat hook output priority dstnat; policy accept;
+		fib daddr type local tcp dport 80 redirect to :8080
+		fib daddr type local tcp dport 443 redirect to :8443
+	}
+}
+== listening sockets for HTTP(S) on host-podman
+LISTEN 0      4096   *:8443 *:* users:(("caddy",pid=4363,fd=20),("caddy",pid=4363,fd=4),("conmon",pid=4361,fd=4),("aardvark-dns",pid=4351,fd=4),("systemd",pid=1118,fd=46))
+LISTEN 0      4096   *:8080 *:* users:(("caddy",pid=4363,fd=14),("caddy",pid=4363,fd=3),("conmon",pid=4361,fd=3),("aardvark-dns",pid=4351,fd=3),("systemd",pid=1118,fd=44))
+== can the service account bind the DC's ports, or the proxy's high ports?
+88 bind refused: Permission denied
+389 bind refused: Permission denied
+445 bind refused: Permission denied
+636 bind refused: Permission denied
+3268 bind allowed
+8081 bind allowed

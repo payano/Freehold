@@ -3,7 +3,7 @@
 # rootless proxy container, which keeps the real client address.
 [Socket]
 {% for s in item.listen %}
-ListenStream=0.0.0.0:{{ s }}
+ListenStream={{ s }}
 {% endfor %}
 {% if item.fdname is defined %}
 FileDescriptorName={{ item.fdname }}

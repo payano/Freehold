@@ -12,12 +12,16 @@ proxy_exec: "{{ 'podman' if runtime == 'podman' else 'docker' }} exec proxy"
 svc_uid: "{{ ansible_facts.getent_passwd[svc_user][1] }}"
 user_env:
   XDG_RUNTIME_DIR: /run/user/{{ svc_uid }}
+# High ports the rootless proxy's sockets listen on; nftables redirects 80/443 here.
+proxy_ports: [8080, 8443]
 # Socket units for the rootless proxy. Caddy takes fd 3 and 4 in ListenStream
 # order; Traefik matches each socket's FileDescriptorName to an entry point.
 proxy_sockets:
   caddy:
-    - {name: proxy, listen: [80, 443]}
+    - {name: proxy, listen: "{{ proxy_ports }}"}
   traefik:
-    - {name: proxy-web, listen: [80], fdname: web}
-    - {name: proxy-websecure, listen: [443], fdname: websecure}
+    - {name: proxy-web, listen: ["{{ proxy_ports[0] }}"], fdname: web}
+    - {name: proxy-websecure, listen: ["{{ proxy_ports[1] }}"], fdname: websecure}
 user_unit_dir: "{{ svc_home }}/.config/systemd/user"
+# The file Caddy runs from: JSON rendered by tasks/caddy-render.yml on Podman.
+caddy_config: "{{ '/etc/caddy/caddy.json' if runtime == 'podman' else '/etc/caddy/Caddyfile' }}"

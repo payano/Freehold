@@ -1,0 +1,25 @@
+== containers before
+proxy ab129530e0e9 1797838272
+site ff352b2203c7 1797838322
+whoami f846fde59039 1797838298
+== add kuma (08:32:31.206144225)
+PLAY RECAP *********************************************************************
+host-podman                : ok=10   changed=4    unreachable=0    failed=0    skipped=10   rescued=0    ignored=0   
+new stack answers: 302
+kuma 3d575d525d3b 1797838417
+proxy ab129530e0e9 1797838272
+site ff352b2203c7 1797838322
+whoami f846fde59039 1797838298
+== remove kuma (08:33:48.478809071)
+PLAY RECAP *********************************************************************
+host-podman                : ok=9    changed=3    unreachable=0    failed=0    skipped=11   rescued=0    ignored=0   
+removed stack answers: 404
+== done (08:33:57.631012588)
+== containers after
+proxy ab129530e0e9 1797838272
+site ff352b2203c7 1797838322
+whoami f846fde59039 1797838298
+== other stacks unchanged (diff of names, IDs, start times; empty means identical)
+identical
+== requests to the other stacks during add+remove
+status 200: 975 of 975

@@ -12,6 +12,8 @@ ansible-playbook host.yml                        # runtime + service account
 ansible-playbook proxy.yml -e proxy=caddy        # or traefik
 ansible-playbook stack.yml -e stack=whoami       # add; -e state=absent [-e purge=true] to remove
 cd .. && ./check.sh && ./demo-add-remove.sh host-podman kuma
+./issuance-under-load.sh host-podman 5   # new certificates while other stacks serve
+./upstream-status.sh                     # upstream releases and Debian candidates
 ```
 
-`evidence/` holds the outputs quoted in the write-up.
+`evidence/` holds the outputs quoted in the write-up (files 04–16 from `run-spike.sh`, 15 from `upstream-status.sh`).

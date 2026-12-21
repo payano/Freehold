@@ -1,0 +1,110 @@
+07:31:39 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/jM8ouYOm2-fD2ryZk9u-oQMfhksBZLYPS7jSA8WIFWg
+07:31:39 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/jM8ouYOm2-fD2ryZk9u-oQMfhksBZLYPS7jSA8WIFWg
+07:31:39 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/jM8ouYOm2-fD2ryZk9u-oQMfhksBZLYPS7jSA8WIFWg
+07:31:39 authz zRkSFm2mE0lnmlb8HNivBZJUCdMDu5q6PTK6-zTE4TI set VALID by completed challenge m51nlavMPM7huTSk5OfgCwZF1BlPGXqKYzC5_hAFW80
+07:31:40 Issued certificate serial 797adfe5ab6e0c7f for order tpRHLW8wieHPGRHKuO9fi2mNaatAANSaCBRZXnHipJM
+07:31:46 Attempting to validate w/ HTTP: http://whoami.docker.lab.test:80/.well-known/acme-challenge/r2BMD3hjARil5hjpw0w3PSs2XsIequcB6D4PZRAkNog
+07:31:46 Attempting to validate w/ HTTP: http://whoami.docker.lab.test:80/.well-known/acme-challenge/r2BMD3hjARil5hjpw0w3PSs2XsIequcB6D4PZRAkNog
+07:31:46 Attempting to validate w/ HTTP: http://whoami.docker.lab.test:80/.well-known/acme-challenge/r2BMD3hjARil5hjpw0w3PSs2XsIequcB6D4PZRAkNog
+07:31:46 authz n378_KMKsjIBbQ4Ovap062YBeKiD1LT92k-W07iolDI set VALID by completed challenge dUE9aCX9zo0du0_L4drMm-CebKYfrVuJeylVC2M3-tw
+07:31:47 Issued certificate serial 174d6e3ca66b121b for order roaIq1XKoxjHfr9W9a2G3fO87MVA7036kivjoHV9KPQ
+07:32:02 Attempting to validate w/ HTTP: http://site.podman.lab.test:80/.well-known/acme-challenge/7r3HMJh1w6vsynehiN29bwm-FL01hJMrFdduvhZdP80
+07:32:02 Attempting to validate w/ HTTP: http://site.podman.lab.test:80/.well-known/acme-challenge/7r3HMJh1w6vsynehiN29bwm-FL01hJMrFdduvhZdP80
+07:32:02 Attempting to validate w/ HTTP: http://site.podman.lab.test:80/.well-known/acme-challenge/7r3HMJh1w6vsynehiN29bwm-FL01hJMrFdduvhZdP80
+07:32:02 authz yk8JwXVYURjn9R-c_kk5pYZOpCHiE7Rex0Y7WJddv-k set VALID by completed challenge EginMD64fuqdJl1xu-MA0xIohb28HwQu-iBSh2_BV0E
+07:32:04 Issued certificate serial 32fb3cc30ed7397e for order WiANggUWR7dZEBMj_WtAXC4AlvLbiwZsbWNDvybbKvY
+07:32:13 Attempting to validate w/ HTTP: http://site.docker.lab.test:80/.well-known/acme-challenge/mvAUvT7SpzENASI8RzGOrGbTsiSp3Y4AwKRor4mA3Xs
+07:32:13 Attempting to validate w/ HTTP: http://site.docker.lab.test:80/.well-known/acme-challenge/mvAUvT7SpzENASI8RzGOrGbTsiSp3Y4AwKRor4mA3Xs
+07:32:13 Attempting to validate w/ HTTP: http://site.docker.lab.test:80/.well-known/acme-challenge/mvAUvT7SpzENASI8RzGOrGbTsiSp3Y4AwKRor4mA3Xs
+07:32:13 authz Aji--UltcG_GcyW5pbd3vjU0TGcsiSEIfbz4CrbA1DM set VALID by completed challenge scMokpogEgtlFi4NXoAKZ_QqcitiAFJWD0jCQQsfiJQ
+07:32:14 Issued certificate serial 43abda9252750fe3 for order 3umg1YTgfY_AYLbzdwpfHofH-B0Q1ETF1hTnWeQLr3E
+07:33:38 Attempting to validate w/ HTTP: http://kuma.podman.lab.test:80/.well-known/acme-challenge/Vv8pbnP547hxssoVDL6EjgxTucewg5SRUKuJ-wtN32U
+07:33:38 Attempting to validate w/ HTTP: http://kuma.podman.lab.test:80/.well-known/acme-challenge/Vv8pbnP547hxssoVDL6EjgxTucewg5SRUKuJ-wtN32U
+07:33:38 Attempting to validate w/ HTTP: http://kuma.podman.lab.test:80/.well-known/acme-challenge/Vv8pbnP547hxssoVDL6EjgxTucewg5SRUKuJ-wtN32U
+07:33:38 authz V4XacPptpVurBJElAA4YQe9hrmQHxKbmFOgxS1K7ND4 set VALID by completed challenge KOUC8iJAdLnMY1TMHcNOjbshV6egiTfPXhLN_XJ38kI
+07:33:41 Issued certificate serial 233166049fc0f42f for order amhX3Ncougwz3QY1-8_ny0xHRsaCpzxb67z6a5wnv0o
+07:35:21 Attempting to validate w/ HTTP: http://kuma.docker.lab.test:80/.well-known/acme-challenge/Y2ni3RcTA6K6KCAW87WoJUtkME0ywoyIdJY03GqNU7I
+07:35:21 Attempting to validate w/ HTTP: http://kuma.docker.lab.test:80/.well-known/acme-challenge/Y2ni3RcTA6K6KCAW87WoJUtkME0ywoyIdJY03GqNU7I
+07:35:21 Attempting to validate w/ HTTP: http://kuma.docker.lab.test:80/.well-known/acme-challenge/Y2ni3RcTA6K6KCAW87WoJUtkME0ywoyIdJY03GqNU7I
+07:35:21 authz aY93eoY2yMEq-kHtCEWK05VWvp-rbOzD1dvFFsRxrtc set VALID by completed challenge 8W6SYV3fN5SN98-Q4H_uvhnOmtyn5q-41IRvd1uUMAU
+07:35:23 Issued certificate serial 3aadcb2c8da77608 for order DVUB_3Kx3asZohudamIzfPoAseFF2x2LFhWPGt38hVQ
+07:36:24 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/YR4kdL9w9ecJb_w1OjqEcQGyIpSFe8X-cs0Om6udhx4
+07:36:24 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/YR4kdL9w9ecJb_w1OjqEcQGyIpSFe8X-cs0Om6udhx4
+07:36:24 Attempting to validate w/ HTTP: http://whoami.podman.lab.test:80/.well-known/acme-challenge/YR4kdL9w9ecJb_w1OjqEcQGyIpSFe8X-cs0Om6udhx4
+07:36:24 authz gf07DRDG1LXs1wG9zgesRbYuQcCpESvwTPnJct7-3Ow set VALID by completed challenge POD7frPmb-7r7T382JFNgjIanxgoUBmWfbHAtUzJqHo
+07:36:24 Issued certificate serial 115ce67f28bfba93 for order bub1Y_1OYioGJ_Sl0601xrk6cMte3EzjFCDewinKfQM
+07:36:25 Attempting to validate w/ HTTP: http://site.podman.lab.test:80/.well-known/acme-challenge/zwdjDWJm-nnXxSjRdnHM6LW8GXZccJNQNzCUktQlQqM
+07:36:25 Attempting to validate w/ HTTP: http://site.podman.lab.test:80/.well-known/acme-challenge/zwdjDWJm-nnXxSjRdnHM6LW8GXZccJNQNzCUktQlQqM
+07:36:25 Attempting to validate w/ HTTP: http://site.podman.lab.test:80/.well-known/acme-challenge/zwdjDWJm-nnXxSjRdnHM6LW8GXZccJNQNzCUktQlQqM
+07:36:25 authz b_4dp8GQN57Ei0tbaUGw1BUEr64gQmbfUn9WMwVvwRQ set VALID by completed challenge qF6lu4rjC6lkXIM2Bsc7TawsfgM3QhA8eEeAj6qeoTA
+07:36:25 Issued certificate serial 75d3df833bd042fa for order -2Me0U7lLh51SYtkBNLaoJhHiYsdukJiMa44tGXKeug
+07:36:32 Attempting to validate w/ HTTP: http://site.docker.lab.test:80/.well-known/acme-challenge/PLpQ2JZPgTj8PRUTl71SyCXYuuB_AltGmNeol9BSWa0
+07:36:32 Attempting to validate w/ HTTP: http://site.docker.lab.test:80/.well-known/acme-challenge/PLpQ2JZPgTj8PRUTl71SyCXYuuB_AltGmNeol9BSWa0
+07:36:32 Attempting to validate w/ HTTP: http://site.docker.lab.test:80/.well-known/acme-challenge/PLpQ2JZPgTj8PRUTl71SyCXYuuB_AltGmNeol9BSWa0
+07:36:32 authz pplWAEdGR-2UKHE-uKDyl8YGvdQOZKeQFMkXo3MQsPo set VALID by completed challenge hD6Hm2bELJepXILTIZNXOX-TUlN44BC94ywi_Efe9qo
+07:36:32 Attempting to validate w/ HTTP: http://whoami.docker.lab.test:80/.well-known/acme-challenge/_7b4VB02Eph0FORscNUBsMfZPwAtbW9N4a3DzMKa_Po
+07:36:32 Attempting to validate w/ HTTP: http://whoami.docker.lab.test:80/.well-known/acme-challenge/_7b4VB02Eph0FORscNUBsMfZPwAtbW9N4a3DzMKa_Po
+07:36:32 Attempting to validate w/ HTTP: http://whoami.docker.lab.test:80/.well-known/acme-challenge/_7b4VB02Eph0FORscNUBsMfZPwAtbW9N4a3DzMKa_Po
+07:36:32 authz TbBhFtG9dBOgd6Vjqdas5EEhjCLL3wkfxsdFsI8gXAg set VALID by completed challenge x3hBQLu_YTW8hiVTzU4gx0rvXglAuVccfcssBXdfjUE
+07:36:32 Issued certificate serial 606bf01cb5e94c93 for order Q5gON5P5rXHv_8TgvHVDEmbNnJIH_9oJWGKlbhRv0Is
+07:36:32 Issued certificate serial 60e0422c1cf5866a for order _WbMUfyk8K_dDX35Zw4CkazC7-O7FYM1dCfC49hyUsI
+07:37:05 Attempting to validate w/ HTTP: http://kuma.podman.lab.test:80/.well-known/acme-challenge/dn0_T9q1JTU9P4vCViB31wRY_ODLbEH1o2Jc19LDYaY
+07:37:05 Attempting to validate w/ HTTP: http://kuma.podman.lab.test:80/.well-known/acme-challenge/dn0_T9q1JTU9P4vCViB31wRY_ODLbEH1o2Jc19LDYaY
+07:37:05 Attempting to validate w/ HTTP: http://kuma.podman.lab.test:80/.well-known/acme-challenge/dn0_T9q1JTU9P4vCViB31wRY_ODLbEH1o2Jc19LDYaY
+07:37:05 authz gXw9AP7U9GhgrM9d_Dbm5bgtWyXsvysebHqoE8MjF9E set VALID by completed challenge kVc0X9cxfVQir187vC-ndZqZ5F907Mljn86wCXApMnE
+07:37:05 Issued certificate serial 05f5bc8af4eeeecd for order zfKXE-AlgY6UH0z7tx6rXsajTWjM67J3OAxFsTqbrlo
+07:37:40 Attempting to validate w/ HTTP: http://kuma.docker.lab.test:80/.well-known/acme-challenge/e5o9qmYscj8FTW6Z1GMKdPxLBnoCxE09nen_UAE49g0
+07:37:40 Attempting to validate w/ HTTP: http://kuma.docker.lab.test:80/.well-known/acme-challenge/e5o9qmYscj8FTW6Z1GMKdPxLBnoCxE09nen_UAE49g0
+07:37:40 Attempting to validate w/ HTTP: http://kuma.docker.lab.test:80/.well-known/acme-challenge/e5o9qmYscj8FTW6Z1GMKdPxLBnoCxE09nen_UAE49g0
+07:37:40 authz -xrz0rdlJDdQ6MARU_Xod9DeUJrsMSC5KTriSKraVwg set VALID by completed challenge UtiI34ccb_BJuRUK1akauM8YOZKoiyq9eBRrT4cTEjg
+07:37:40 Issued certificate serial 7e62d7cef9b57ef9 for order etUOxypHxKTt6QunnRPjMLPoM-muuJ6W4AIy4hjg2xg
+07:38:16 Attempting to validate w/ HTTP: http://iss1-1797838679.podman.lab.test:80/.well-known/acme-challenge/wvm-fmfdie2ea3GQ9Ukb30LLEa7OjX5U35FspMdkfMQ
+07:38:16 Attempting to validate w/ HTTP: http://iss1-1797838679.podman.lab.test:80/.well-known/acme-challenge/wvm-fmfdie2ea3GQ9Ukb30LLEa7OjX5U35FspMdkfMQ
+07:38:16 Attempting to validate w/ HTTP: http://iss1-1797838679.podman.lab.test:80/.well-known/acme-challenge/wvm-fmfdie2ea3GQ9Ukb30LLEa7OjX5U35FspMdkfMQ
+07:38:16 authz zCBtshb2z9Zgt7IODpDGWf0EEIESRWcPBJJWNa6_j70 set VALID by completed challenge qpr2xpOvACbw9V4GBPyiMNJre4-f83N1zYdaKxUgNgE
+07:38:17 Issued certificate serial 66d58a817d3100d0 for order FKHrEm936XNqW8ee4WCWswdMfhIJ434A1VgkrtuVlew
+07:38:56 Attempting to validate w/ HTTP: http://iss2-1797838718.podman.lab.test:80/.well-known/acme-challenge/BAosEStVkdVSQBcQvP8PVhtcljsiSIJbK-9EOrDgyjw
+07:38:56 Attempting to validate w/ HTTP: http://iss2-1797838718.podman.lab.test:80/.well-known/acme-challenge/BAosEStVkdVSQBcQvP8PVhtcljsiSIJbK-9EOrDgyjw
+07:38:56 Attempting to validate w/ HTTP: http://iss2-1797838718.podman.lab.test:80/.well-known/acme-challenge/BAosEStVkdVSQBcQvP8PVhtcljsiSIJbK-9EOrDgyjw
+07:38:56 authz hB_t018Ue3ylzycXOl7N9RamW6MWE0z6zSiW8LgEgJ4 set VALID by completed challenge oPuwoa4kNvf51NwExGtknC5ORggt5ogkgNOEknMEy0Q
+07:38:56 Issued certificate serial 716868f5aca0d495 for order kk-n54FSzZPWs--OJVgTQ86WrrAjvtRYWewfhcDcmSE
+07:39:35 Attempting to validate w/ HTTP: http://iss3-1797838758.podman.lab.test:80/.well-known/acme-challenge/HrSVv26s-t0gRtc57iIEBCvx-XHuhY8uDFdt3wFdSgo
+07:39:35 Attempting to validate w/ HTTP: http://iss3-1797838758.podman.lab.test:80/.well-known/acme-challenge/HrSVv26s-t0gRtc57iIEBCvx-XHuhY8uDFdt3wFdSgo
+07:39:35 Attempting to validate w/ HTTP: http://iss3-1797838758.podman.lab.test:80/.well-known/acme-challenge/HrSVv26s-t0gRtc57iIEBCvx-XHuhY8uDFdt3wFdSgo
+07:39:35 authz dqaTqRn5ovDtjrsGRVNEk48MCsrpm9pXKJBiZkC1JuE set VALID by completed challenge uu9oSV1EtvqnfMyNi-z5GTb1XGIeN4ZcKmvJYFRNZQQ
+07:39:35 Issued certificate serial 186e499aefd7f498 for order OqiU1IM6uZOmm-Ip_VAJhCuQRGHJORuxRZ7l30cT_-4
+07:40:15 Attempting to validate w/ HTTP: http://iss4-1797838796.podman.lab.test:80/.well-known/acme-challenge/LjSNR0zvMF8I1Rtt-wG7TAqFEhXIokvIp-9CVLeMbiY
+07:40:15 Attempting to validate w/ HTTP: http://iss4-1797838796.podman.lab.test:80/.well-known/acme-challenge/LjSNR0zvMF8I1Rtt-wG7TAqFEhXIokvIp-9CVLeMbiY
+07:40:15 Attempting to validate w/ HTTP: http://iss4-1797838796.podman.lab.test:80/.well-known/acme-challenge/LjSNR0zvMF8I1Rtt-wG7TAqFEhXIokvIp-9CVLeMbiY
+07:40:15 authz mcueB-V-25rgd852Vp-4n_3e1C7t9PZ0RoysBoq0RAQ set VALID by completed challenge o8hi9zRKFqEL9w7F4Uye4XajQGvq0dQrdNaBDCGCbKk
+07:40:15 Issued certificate serial 4a3efea9c9d1a0ba for order _-7Vs6GDBvk-npDYR8S5uapN5LwZlees69NEZTeLJvg
+07:40:57 Attempting to validate w/ HTTP: http://iss5-1797838837.podman.lab.test:80/.well-known/acme-challenge/y8PWuT5RuWDX_D_j7lES0u5SST9TpTdsnoXXPMIVluI
+07:40:57 Attempting to validate w/ HTTP: http://iss5-1797838837.podman.lab.test:80/.well-known/acme-challenge/y8PWuT5RuWDX_D_j7lES0u5SST9TpTdsnoXXPMIVluI
+07:40:57 Attempting to validate w/ HTTP: http://iss5-1797838837.podman.lab.test:80/.well-known/acme-challenge/y8PWuT5RuWDX_D_j7lES0u5SST9TpTdsnoXXPMIVluI
+07:40:57 authz 3JTMIaJCbQFjAhyyhms0uUoq1ivowViBVuJhj10Z6L0 set VALID by completed challenge jKKBDPORdBrRclc5m2QiLEWgLdtYMjlESaD373Njmw4
+07:40:58 Issued certificate serial 3f2f22b77b7943 for order YW22UWT9iEWIt3vIQM_qoxpCb2qdk_i6W4FF6pAHoVY
+07:41:32 Attempting to validate w/ HTTP: http://iss1-1797838879.docker.lab.test:80/.well-known/acme-challenge/VyhfuorG1y-iWt-sjo2S7bFeMEOmr3KUbB-ALeQedAs
+07:41:32 Attempting to validate w/ HTTP: http://iss1-1797838879.docker.lab.test:80/.well-known/acme-challenge/VyhfuorG1y-iWt-sjo2S7bFeMEOmr3KUbB-ALeQedAs
+07:41:32 Attempting to validate w/ HTTP: http://iss1-1797838879.docker.lab.test:80/.well-known/acme-challenge/VyhfuorG1y-iWt-sjo2S7bFeMEOmr3KUbB-ALeQedAs
+07:41:32 authz LbXJdTPD-bYmpJRSyv_Frhk-pIVM8lw2NcBBIY04l-o set VALID by completed challenge eB4pH2JuIWB62GbHySI5-2E_sZN6vs8rJSrH5HtS3zA
+07:41:32 Issued certificate serial 0864f5ace039c867 for order OPulo1Ap08KPBgqe-gy0A23Hj7UFTsawWAQw7lJ_pVQ
+07:42:02 Attempting to validate w/ HTTP: http://iss2-1797838909.docker.lab.test:80/.well-known/acme-challenge/92XyQiQNN671f7IoOtG0zFIGuEQzv-ZUlJSc07gGVV4
+07:42:02 Attempting to validate w/ HTTP: http://iss2-1797838909.docker.lab.test:80/.well-known/acme-challenge/92XyQiQNN671f7IoOtG0zFIGuEQzv-ZUlJSc07gGVV4
+07:42:02 Attempting to validate w/ HTTP: http://iss2-1797838909.docker.lab.test:80/.well-known/acme-challenge/92XyQiQNN671f7IoOtG0zFIGuEQzv-ZUlJSc07gGVV4
+07:42:02 authz 1wq_hvo6VgI3BETRiAPvSwbBbbGrRKWuR9wG_3hTM1E set VALID by completed challenge qxJiZBSXRmvClPYoLbwFuI2Os4SA2yEPEa7CoK-U-EA
+07:42:03 Issued certificate serial 718db033300b731a for order p9LshrN71_Rsi-XIy1YOE93XI4w22wSB_baqIZDSx3g
+07:42:33 Attempting to validate w/ HTTP: http://iss3-1797838940.docker.lab.test:80/.well-known/acme-challenge/7F0GxJWdzBF9Bxp2bJMkqFc3fmFBqkwjpheSnoYqdp8
+07:42:33 Attempting to validate w/ HTTP: http://iss3-1797838940.docker.lab.test:80/.well-known/acme-challenge/7F0GxJWdzBF9Bxp2bJMkqFc3fmFBqkwjpheSnoYqdp8
+07:42:33 Attempting to validate w/ HTTP: http://iss3-1797838940.docker.lab.test:80/.well-known/acme-challenge/7F0GxJWdzBF9Bxp2bJMkqFc3fmFBqkwjpheSnoYqdp8
+07:42:33 authz UHGwPGLzbkJ7-8wZXyGFhyhqu2cQFExxKE3Yh5-YY-4 set VALID by completed challenge PeQmEwLOeXpNn_ff0AYar95wIbeYj6aK0O_wSLcGPeg
+07:42:33 Issued certificate serial 65bcc39ddb4ec678 for order RZgvURQg5h5DzqkhEaEKg2Q-5fkAXX0BB_4iSG4a4AM
+07:43:03 Attempting to validate w/ HTTP: http://iss4-1797838970.docker.lab.test:80/.well-known/acme-challenge/1lxmr04iuw5BaGSFBJN82SeN1qGUtOclJcJk7kfswbo
+07:43:03 Attempting to validate w/ HTTP: http://iss4-1797838970.docker.lab.test:80/.well-known/acme-challenge/1lxmr04iuw5BaGSFBJN82SeN1qGUtOclJcJk7kfswbo
+07:43:03 Attempting to validate w/ HTTP: http://iss4-1797838970.docker.lab.test:80/.well-known/acme-challenge/1lxmr04iuw5BaGSFBJN82SeN1qGUtOclJcJk7kfswbo
+07:43:03 authz 87DMVlBPJVqzxZ34Qg5PiCKIb5SImVDqs2i79QKWi8E set VALID by completed challenge 6H4n79xfKpAQw0KgJJi79vx_ZImf7q6TrRcUGYJpyPs
+07:43:04 Issued certificate serial 6a95376f6ae2d73a for order -Ps5_PyQqVYYZYdFiSdUxD7Iugax0lYZkTIFMSEid58
+07:43:35 Attempting to validate w/ HTTP: http://iss5-1797839002.docker.lab.test:80/.well-known/acme-challenge/o-So7ixlJj-5JEIK7hNymW_UtF_KGRq1L0_7iXYO9KM
+07:43:35 Attempting to validate w/ HTTP: http://iss5-1797839002.docker.lab.test:80/.well-known/acme-challenge/o-So7ixlJj-5JEIK7hNymW_UtF_KGRq1L0_7iXYO9KM
+07:43:35 Attempting to validate w/ HTTP: http://iss5-1797839002.docker.lab.test:80/.well-known/acme-challenge/o-So7ixlJj-5JEIK7hNymW_UtF_KGRq1L0_7iXYO9KM
+07:43:35 authz 2U0BqoTZHtW7i4nI-RRtxQhWgWVBmN7qqKT49EQ4ZN4 set VALID by completed challenge SFp8N3IS2N47GPrD1UetbgfvBHSSz0Nyp0a3G5tLy7c
+07:43:35 Issued certificate serial 072a0c02314a513c for order Tjqt-RjIzg52OsMWBBZoYRcWXdVH1549HK7SmOiGRNA

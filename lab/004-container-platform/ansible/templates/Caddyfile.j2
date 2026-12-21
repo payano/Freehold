@@ -2,14 +2,20 @@
 # Managed by Ansible. One file per stack in sites/, picked up by the import below.
 {
 	email {{ acme_email }}
-	acme_ca {{ acme_directory }}
-	acme_ca_root /etc/caddy/acme-root.pem
+	# HTTP-01 only, answered by the fd/3 server below. TLS-ALPN-01 is not needed.
+	cert_issuer acme {
+		dir {{ acme_directory }}
+		trusted_roots /etc/caddy/acme-root.pem
+		disable_tlsalpn_challenge
+	}
 {% if runtime == 'podman' %}
-	# Ports 80 and 443 are systemd sockets handed in as fd 3 and 4 (proxy.socket),
-	# so the client address reaches Caddy unchanged. HTTP/3 would need its own
-	# ListenDatagram socket, so only h1 and h2 are served.
+	# HTTP and HTTPS arrive on systemd sockets handed in as fd 3 and 4
+	# (proxy.socket), so the client address reaches Caddy unchanged. Each site
+	# binds fd/4 itself: with "default_bind fd/4" Caddy's ACME solvers also
+	# listened on fd/4 during issuance and answered some HTTPS clients with
+	# plain HTTP (seen in the lab). HTTP/3 would need its own ListenDatagram
+	# socket, so only h1 and h2 are served.
 	auto_https disable_redirects
-	default_bind fd/4
 	servers {
 		protocols h1 h2
 	}

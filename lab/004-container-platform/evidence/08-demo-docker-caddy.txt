@@ -1,0 +1,25 @@
+== containers before
+/proxy 23a19dc8cafb2d3303be0f732b1c477f8f850d2bb7bd71d3076dad0a43eec68e 2026-12-21T07:36:31.748954298Z
+/site d79c3537e554f0dac93aa8bd64c24bb54b4822584574492b401d178cc775eb5d 2026-12-21T07:32:13.189302535Z
+/whoami 1a7b67e6b538356b7aeeef1fd357fd74fc42e3421aa850508979ec97d9ace900 2026-12-21T07:31:44.884713175Z
+== add kuma (08:37:27.725038173)
+PLAY RECAP *********************************************************************
+host-docker                : ok=10   changed=5    unreachable=0    failed=0    skipped=10   rescued=0    ignored=0   
+new stack answers: 302
+/kuma 225cbf7c99c8229308494ad3b646bcd6d302a044e8667c9036c472b6d4477ccb 2026-12-21T07:37:36.683869461Z
+/proxy 23a19dc8cafb2d3303be0f732b1c477f8f850d2bb7bd71d3076dad0a43eec68e 2026-12-21T07:36:31.748954298Z
+/site d79c3537e554f0dac93aa8bd64c24bb54b4822584574492b401d178cc775eb5d 2026-12-21T07:32:13.189302535Z
+/whoami 1a7b67e6b538356b7aeeef1fd357fd74fc42e3421aa850508979ec97d9ace900 2026-12-21T07:31:44.884713175Z
+== remove kuma (08:37:46.513331278)
+PLAY RECAP *********************************************************************
+host-docker                : ok=11   changed=4    unreachable=0    failed=0    skipped=9    rescued=0    ignored=0   
+removed stack answers: 000
+== done (08:37:58.098281468)
+== containers after
+/proxy 23a19dc8cafb2d3303be0f732b1c477f8f850d2bb7bd71d3076dad0a43eec68e 2026-12-21T07:36:31.748954298Z
+/site d79c3537e554f0dac93aa8bd64c24bb54b4822584574492b401d178cc775eb5d 2026-12-21T07:32:13.189302535Z
+/whoami 1a7b67e6b538356b7aeeef1fd357fd74fc42e3421aa850508979ec97d9ace900 2026-12-21T07:31:44.884713175Z
+== other stacks unchanged (diff of names, IDs, start times; empty means identical)
+identical
+== requests to the other stacks during add+remove
+status 200: 446 of 446

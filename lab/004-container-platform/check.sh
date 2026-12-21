@@ -15,7 +15,7 @@ for host in podman:10.77.0.11 docker:10.77.0.12; do
     n=$s.$rt.lab.test
     res=$(curl -s -o "$BODY" -w 'http=%{http_code} verify=%{ssl_verify_result}' --max-time 10 \
       --cacert "$ROOT" --resolve "$n:443:$ip" "https://$n/" || true)
-    issuer=$(openssl s_client -connect "$ip:443" -servername "$n" </dev/null 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null || true)
+    issuer=$(timeout 10 openssl s_client -connect "$ip:443" -servername "$n" </dev/null 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null || true)
     xff=$(grep -m1 '^X-Forwarded-For' "$BODY" || true)
     printf '%-24s %s %s %s\n' "$n" "$res" "${issuer:-no-cert}" "${xff:+$xff}"
   done

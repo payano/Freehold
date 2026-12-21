@@ -30,12 +30,18 @@
         proxy: "{{ proxy_kind.content | b64decode | trim }}"
 
   tasks:
-    - name: Remove the route first (Caddy)
-      when: state == 'absent' and proxy == 'caddy'
+    # Route files are kept for every stack whichever proxy runs, so switching
+    # to Caddy later finds all routes in place. Traefik ignores them.
+    - name: Remove the route first (Caddy route file)
+      when: state == 'absent'
       ansible.builtin.file:
         path: "{{ proxy_dir }}/config/sites/{{ stack }}.caddy"
         state: absent
       notify: Reload Caddy
+
+    - name: Render Caddy JSON after removing the route (rootless Caddy)
+      when: state == 'absent' and proxy == 'caddy' and runtime == 'podman'
+      ansible.builtin.include_tasks: tasks/caddy-render.yml
 
     - name: Flush the route removal before stopping the stack
       ansible.builtin.meta: flush_handlers
@@ -114,8 +120,8 @@
             path: "{{ stacks_dir }}/{{ stack }}"
             state: absent
 
-    - name: Add the route last (Caddy)
-      when: state == 'present' and proxy == 'caddy'
+    - name: Add the route last (Caddy route file)
+      when: state == 'present'
       ansible.builtin.template:
         src: site.caddy.j2
         dest: "{{ proxy_dir }}/config/sites/{{ stack }}.caddy"
@@ -123,10 +129,15 @@
         mode: "0644"
       notify: Reload Caddy
 
+    - name: Render Caddy JSON after adding the route (rootless Caddy)
+      when: state == 'present' and proxy == 'caddy' and runtime == 'podman'
+      ansible.builtin.include_tasks: tasks/caddy-render.yml
+
   handlers:
     - name: Reload Caddy
+      when: proxy == 'caddy'
       become: "{{ runtime == 'podman' }}"
       become_user: "{{ svc_user }}"
       environment: "{{ user_env }}"
-      ansible.builtin.command: "{{ proxy_exec }} caddy reload --config /etc/caddy/Caddyfile"
+      ansible.builtin.command: "{{ proxy_exec }} caddy reload --config {{ caddy_config }}"
       changed_when: true

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: load the 80/443 -> proxy port redirect.
+[Unit]
+Description=Freehold: redirect HTTP/HTTPS to the rootless reverse proxy
+After=nftables.service
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/freehold/port-redirect.nft
+ExecStop=/usr/sbin/nft destroy table inet freehold_ports
+
+[Install]
+WantedBy=multi-user.target

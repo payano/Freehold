@@ -13,12 +13,14 @@ AddHost={{ name }}:{{ ip }}
 Volume=proxy-data:/data
 {% if proxy == 'caddy' %}
 Volume=%h/proxy/config:/etc/caddy:ro
+Exec=caddy run --config /etc/caddy/caddy.json
 {% else %}
 Volume=%h/proxy/config:/etc/traefik:ro
 Volume=%t/podman/podman.sock:/var/run/docker.sock
 Environment=LEGO_CA_CERTIFICATES=/etc/traefik/acme-root.pem
 {% endif %}
 AutoUpdate=registry
+NoNewPrivileges=true
 
 [Service]
 Restart=always

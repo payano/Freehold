@@ -41,6 +41,10 @@
         owner: "{{ svc_user if runtime == 'podman' else 'root' }}"
         mode: "0644"
 
+    - name: Render Caddy JSON before the rootless proxy starts
+      when: proxy == 'caddy' and runtime == 'podman' and state == 'present'
+      ansible.builtin.include_tasks: tasks/caddy-render.yml
+
     - name: Rootless Podman proxy (quadlet)
       when: runtime == 'podman'
       become: true
@@ -177,3 +181,12 @@
           community.docker.docker_compose_v2:
             project_src: "{{ proxy_dir }}"
             state: "{{ state }}"
+
+  handlers:
+    - name: Reload Caddy
+      when: proxy == 'caddy' and state == 'present'
+      become: "{{ runtime == 'podman' }}"
+      become_user: "{{ svc_user }}"
+      environment: "{{ user_env }}"
+      ansible.builtin.command: "{{ proxy_exec }} caddy reload --config {{ caddy_config }}"
+      changed_when: true

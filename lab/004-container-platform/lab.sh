@@ -25,6 +25,7 @@ up() {
   for h in host-podman host-docker; do
     docker run -d --name "$h" --hostname "$h" --network "$NET" --ip "${IP[$h]}" \
       --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock \
+      --sysctl net.ipv4.ip_unprivileged_port_start=1024 \
       -v "$h-var:/var" -v "$h-home:/home" freehold-lab-host:trixie
   done
   # The CA certificate that signs Pebble's own API endpoint, for the proxies to trust.
