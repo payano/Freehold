@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+image: docker.io/louislam/uptime-kuma:2
+port: 3001
+volumes:
+  data: /app/data

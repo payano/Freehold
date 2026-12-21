@@ -1,0 +1,35 @@
+== Docker host: daemons (RSS MiB)
+  60.3 containerd
+ 102.3 dockerd
+   8.6 docker-proxy
+   6.6 docker-proxy
+   8.6 docker-proxy
+   8.5 docker-proxy
+== Docker host: containers
+proxy 26.94MiB / 23.19GiB
+site 7.316MiB / 23.19GiB
+whoami 4.789MiB / 23.19GiB
+== Podman host: helper processes of the service account (RSS MiB)
+   0.7 catatonit
+  27.3 pasta.avx2
+   4.0 aardvark-dns
+   2.4 conmon
+   2.4 conmon
+   2.4 conmon
+  57.9 podman
+== Podman host: containers
+proxy 29.24MB / 24.9GB
+whoami 2.404MB / 24.9GB
+site 6.23MB / 24.9GB
+== podman auto-update --dry-run
+            UNIT            CONTAINER              IMAGE                                POLICY      UPDATED
+            proxy.service   c1bff6fdf506 (proxy)   docker.io/library/traefik:v3.8       registry    false
+            whoami.service  a458e6990b9d (whoami)  docker.io/traefik/whoami:v1.11.0     registry    false
+            site.service    d28597dab5f2 (site)    docker.io/library/nginx:1.29-alpine  registry    false
+== versions
+docker 29.10.2
+Docker Compose version v5.8.1
+podman version 5.4.2
+aardvark-dns	1.14.0-3
+netavark	1.14.0-2
+passt	0.0~git20250503.587980c-2+deb13u1

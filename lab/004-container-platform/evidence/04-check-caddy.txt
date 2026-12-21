@@ -1,0 +1,5 @@
+client address of this machine on the lab network: 10.77.0.1/24
+whoami.podman.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 647421 X-Forwarded-For: 10.77.0.1
+site.podman.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 647421 
+whoami.docker.lab.test   http=200 verify=0 issuer=CN=Pebble Intermediate CA 647421 X-Forwarded-For: 10.77.0.1
+site.docker.lab.test     http=200 verify=0 issuer=CN=Pebble Intermediate CA 647421 

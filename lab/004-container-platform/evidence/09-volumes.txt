@@ -1,0 +1,12 @@
+== volumes after removal without purge
+kuma_data
+proxy_data
+site_data
+proxy-data
+site-data
+kuma-data
+== volumes after removal with purge=true
+proxy_data
+site_data
+proxy-data
+site-data

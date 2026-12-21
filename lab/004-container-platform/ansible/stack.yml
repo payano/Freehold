@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Add or remove one stack without touching any other.
+#   ansible-playbook stack.yml -e stack=whoami [-e state=absent] [-e purge=true]
+# The stack definition is read from stacks/<stack>.yml. Volumes are kept on
+# removal unless purge=true.
+- name: Add or remove one stack
+  hosts: all
+  vars_files: [vars/platform.yml]
+  vars:
+    state: present
+    purge: false
+    stack_def: "{{ lookup('file', 'stacks/' + stack + '.yml') | from_yaml }}"
+  pre_tasks:
+    - name: A stack name is given and has a definition
+      ansible.builtin.assert:
+        that:
+          - stack is defined
+          - stack is match('^[a-z][a-z0-9-]*$')
+        fail_msg: "usage: ansible-playbook stack.yml -e stack=NAME (stacks/NAME.yml must exist)"
+    - name: Look up the service account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ svc_user }}"
+    - name: Which proxy this host runs
+      ansible.builtin.slurp:
+        src: "{{ proxy_dir }}/config/kind"
+      register: proxy_kind
+    - name: Remember the proxy kind
+      ansible.builtin.set_fact:
+        proxy: "{{ proxy_kind.content | b64decode | trim }}"
+
+  tasks:
+    - name: Remove the route first (Caddy)
+      when: state == 'absent' and proxy == 'caddy'
+      ansible.builtin.file:
+        path: "{{ proxy_dir }}/config/sites/{{ stack }}.caddy"
+        state: absent
+      notify: Reload Caddy
+
+    - name: Flush the route removal before stopping the stack
+      ansible.builtin.meta: flush_handlers
+
+    - name: Rootless Podman stack (quadlet)
+      when: runtime == 'podman'
+      become: true
+      become_user: "{{ svc_user }}"
+      environment: "{{ user_env }}"
+      block:
+        - name: Stop the stack before removing it
+          when: state == 'absent'
+          ansible.builtin.systemd_service:
+            name: "{{ stack }}.service"
+            scope: user
+            state: stopped
+          failed_when: false
+
+        - name: Quadlet directory for the stack
+          ansible.builtin.file:
+            path: "{{ quadlet_dir }}/{{ stack }}"
+            state: "{{ 'directory' if state == 'present' else 'absent' }}"
+            mode: "0755"
+
+        - name: Container unit
+          when: state == 'present'
+          ansible.builtin.template:
+            src: stack.container.j2
+            dest: "{{ quadlet_dir }}/{{ stack }}/{{ stack }}.container"
+            mode: "0644"
+          register: unit
+
+        - name: Reload quadlets
+          ansible.builtin.systemd_service:
+            scope: user
+            daemon_reload: true
+
+        - name: Start the stack (restart when its definition changed)
+          when: state == 'present'
+          ansible.builtin.systemd_service:
+            name: "{{ stack }}.service"
+            scope: user
+            state: "{{ 'restarted' if unit is changed else 'started' }}"
+
+        - name: Delete the stack's volumes (purge only)
+          when: state == 'absent' and purge | bool
+          containers.podman.podman_volume:
+            name: "{{ stack }}-{{ item }}"
+            state: absent
+          loop: "{{ stack_def.volumes.keys() | list }}"
+
+    - name: Docker stack (Compose)
+      when: runtime == 'docker'
+      block:
+        - name: Stack directory
+          ansible.builtin.file:
+            path: "{{ stacks_dir }}/{{ stack }}"
+            state: directory
+            mode: "0755"
+
+        - name: Compose file
+          ansible.builtin.template:
+            src: stack-compose.yaml.j2
+            dest: "{{ stacks_dir }}/{{ stack }}/compose.yaml"
+            mode: "0644"
+
+        - name: Compose project
+          community.docker.docker_compose_v2:
+            project_src: "{{ stacks_dir }}/{{ stack }}"
+            state: "{{ state }}"
+            remove_volumes: "{{ purge | bool }}"
+
+        - name: Remove the stack directory
+          when: state == 'absent'
+          ansible.builtin.file:
+            path: "{{ stacks_dir }}/{{ stack }}"
+            state: absent
+
+    - name: Add the route last (Caddy)
+      when: state == 'present' and proxy == 'caddy'
+      ansible.builtin.template:
+        src: site.caddy.j2
+        dest: "{{ proxy_dir }}/config/sites/{{ stack }}.caddy"
+        owner: "{{ svc_user if runtime == 'podman' else 'root' }}"
+        mode: "0644"
+      notify: Reload Caddy
+
+  handlers:
+    - name: Reload Caddy
+      become: "{{ runtime == 'podman' }}"
+      become_user: "{{ svc_user }}"
+      environment: "{{ user_env }}"
+      ansible.builtin.command: "{{ proxy_exec }} caddy reload --config /etc/caddy/Caddyfile"
+      changed_when: true

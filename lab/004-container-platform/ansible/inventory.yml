@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lab inventory: the host stand-ins started by ../lab.sh, reached with `docker exec`.
+all:
+  vars:
+    ansible_connection: community.docker.docker
+    ansible_user: root
+    acme_directory: https://pebble:14000/dir
+    acme_ca_root: "{{ lookup('file', '../pebble/pebble.minica.pem') }}"
+    acme_email: lab@example.org
+    lab_extra_hosts:
+      pebble: 10.77.0.2
+    svc_user: freehold
+  hosts:
+    host-podman:
+      runtime: podman
+      domain: podman.lab.test
+    host-docker:
+      runtime: docker
+      domain: docker.lab.test

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: route for stack {{ stack }}.
+{{ stack }}.{{ domain }} {
+	reverse_proxy {{ stack }}:{{ stack_def.port }}
+}

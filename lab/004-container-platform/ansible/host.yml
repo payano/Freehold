@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Prepare a host: container runtime and the service account that owns the stacks.
+- name: Prepare container host
+  hosts: all
+  tasks:
+    - name: Service account that owns the stacks
+      ansible.builtin.user:
+        name: "{{ svc_user }}"
+        shell: /bin/bash
+
+    - name: Podman host
+      when: runtime == 'podman'
+      block:
+        - name: Install Podman and rootless helpers from Debian (aardvark-dns and nftables are only Recommends)
+          ansible.builtin.apt:
+            name: [podman, uidmap, passt, aardvark-dns, nftables, catatonit, dbus-user-session]
+            update_cache: true
+            install_recommends: false
+
+        - name: Let the rootless proxy bind ports 80 and 443
+          ansible.posix.sysctl:
+            name: net.ipv4.ip_unprivileged_port_start
+            value: "80"
+            sysctl_file: /etc/sysctl.d/50-freehold-rootless-ports.conf
+
+        - name: Reach network-online.target at boot (rootless quadlets wait for it, see podman-systemd.unit(5))
+          ansible.builtin.file:
+            src: /usr/lib/systemd/system/network-online.target
+            dest: /etc/systemd/system/multi-user.target.wants/network-online.target
+            state: link
+
+        - name: Reach network-online.target now as well (otherwise each new rootless unit waits 90 s)
+          ansible.builtin.systemd_service:
+            name: network-online.target
+            state: started
+
+        - name: Keep the service account's user manager running without a login
+          ansible.builtin.command: loginctl enable-linger {{ svc_user }}
+          args:
+            creates: /var/lib/systemd/linger/{{ svc_user }}
+
+    - name: Docker host
+      when: runtime == 'docker'
+      block:
+        - name: Prerequisite for deb822_repository
+          ansible.builtin.apt:
+            name: python3-debian
+            update_cache: true
+
+        - name: Docker's apt repository (upstream packages, Debian's docker.io is 26.x)
+          ansible.builtin.deb822_repository:
+            name: docker
+            types: [deb]
+            uris: https://download.docker.com/linux/debian
+            suites: ["{{ ansible_facts['distribution_release'] }}"]
+            components: [stable]
+            signed_by: https://download.docker.com/linux/debian/gpg
+
+        - name: Install Docker Engine and the Compose plugin
+          ansible.builtin.apt:
+            name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+            update_cache: true
+            install_recommends: false
+
+        - name: Docker is running
+          ansible.builtin.systemd_service:
+            name: docker
+            state: started
+            enabled: true

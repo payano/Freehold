@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible. One file per stack in sites/, picked up by the import below.
+{
+	email {{ acme_email }}
+	acme_ca {{ acme_directory }}
+	acme_ca_root /etc/caddy/acme-root.pem
+{% if runtime == 'podman' %}
+	# Ports 80 and 443 are systemd sockets handed in as fd 3 and 4 (proxy.socket),
+	# so the client address reaches Caddy unchanged. HTTP/3 would need its own
+	# ListenDatagram socket, so only h1 and h2 are served.
+	auto_https disable_redirects
+	default_bind fd/4
+	servers {
+		protocols h1 h2
+	}
+{% endif %}
+}
+{% if runtime == 'podman' %}
+
+http:// {
+	bind fd/3
+	redir https://{host}{uri} 308
+}
+{% endif %}
+
+import /etc/caddy/sites/*.caddy

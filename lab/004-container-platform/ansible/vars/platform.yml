@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+proxy_images:
+  caddy: docker.io/library/caddy:2.11-alpine
+  traefik: docker.io/library/traefik:v3.8
+# Where each runtime keeps its files.
+svc_home: /home/{{ svc_user }}
+quadlet_dir: "{{ svc_home }}/.config/containers/systemd"
+proxy_dir: "{{ svc_home + '/proxy' if runtime == 'podman' else '/srv/freehold/proxy' }}"
+stacks_dir: /srv/freehold/stacks
+# Run a command in the proxy container with the right runtime.
+proxy_exec: "{{ 'podman' if runtime == 'podman' else 'docker' }} exec proxy"
+svc_uid: "{{ ansible_facts.getent_passwd[svc_user][1] }}"
+user_env:
+  XDG_RUNTIME_DIR: /run/user/{{ svc_uid }}
+# Socket units for the rootless proxy. Caddy takes fd 3 and 4 in ListenStream
+# order; Traefik matches each socket's FileDescriptorName to an entry point.
+proxy_sockets:
+  caddy:
+    - {name: proxy, listen: [80, 443]}
+  traefik:
+    - {name: proxy-web, listen: [80], fdname: web}
+    - {name: proxy-websecure, listen: [443], fdname: websecure}
+user_unit_dir: "{{ svc_home }}/.config/systemd/user"

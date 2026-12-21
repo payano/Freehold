@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: reverse proxy ({{ proxy }}).
+name: proxy
+services:
+  proxy:
+    image: {{ proxy_images[proxy] }}
+    container_name: proxy
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    networks: [proxy]
+    extra_hosts:
+{% for name, ip in lab_extra_hosts.items() %}
+      - "{{ name }}:{{ ip }}"
+{% endfor %}
+    volumes:
+      - data:/data
+{% if proxy == 'caddy' %}
+      - ./config:/etc/caddy:ro
+{% else %}
+      - ./config:/etc/traefik:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      LEGO_CA_CERTIFICATES: /etc/traefik/acme-root.pem
+{% endif %}
+networks:
+  proxy:
+    name: proxy
+volumes:
+  data:
