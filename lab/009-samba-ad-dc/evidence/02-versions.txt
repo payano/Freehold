@@ -1,0 +1,8 @@
+== versions
+dc-native: Debian GNU/Linux 13 (trixie) kernel 6.12.122+deb13-cloud-amd64, / on ext4
+dc-ct: Debian GNU/Linux 13 (trixie) kernel 6.12.122+deb13-cloud-amd64, / on ext4
+client: Debian GNU/Linux 13 (trixie) kernel 6.12.122+deb13-cloud-amd64, / on ext4
+native samba: Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u1
+container samba: Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u1
+podman: podman version 5.4.2
+candidates: 2:4.25.4+dfsg-1~bpo13+1 trixie-backports/main;2:4.22.11+dfsg-0+deb13u3 trixie-security/main;2:4.22.11+dfsg-0+deb13u1 trixie/main;

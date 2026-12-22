@@ -1,0 +1,40 @@
+== before: start from clean SYSVOL ACLs (earlier checks created GPOs over the network)
+native: sysvolcheck ok
+host: sysvolcheck ok
+2:4.22.11+dfsg-0+deb13u1
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u1
+2:4.22.11+dfsg-0+deb13u1
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u1
+== native: security update by unattended-upgrades (Debian's default origins)
+917 probes, 1 outage(s): 1.7 s
+Packages that will be upgraded: ldb-tools libldb2 libsmbclient0 libtalloc2 libtdb1 libtevent0t64 libwbclient0 python3-ldb python3-samba python3-talloc python3-t
+2:4.22.11+dfsg-0+deb13u3
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3
+sysvolcheck after upgrade: ok
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+== native.lab.test: 0 failed
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+Checked 3803 objects (0 errors)
+== container: rebuild the image with the security update, replace the container
+912 probes, 1 outage(s): 2.2 s
+2:4.22.11+dfsg-0+deb13u3
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3
+sysvolcheck after upgrade: ok
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+== ct.lab.test: 0 failed
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+Checked 3803 objects (0 errors)
+== native: major upgrade from backports
+920 probes, 1 outage(s): 1.9 s
+2:4.25.4+dfsg-1~bpo13+1
+Version 4.25.4-Debian-4.25.4+dfsg-1~bpo13+1
+sysvolcheck after upgrade: FAILED
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+  FAIL  Create a GPO (writes SYSVOL)       ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} A process has requested access to an object but has not been granted those access rights.')
+== native.lab.test: 1 failed
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
+Checked 3808 objects (0 errors)
+== container: major upgrade, new image

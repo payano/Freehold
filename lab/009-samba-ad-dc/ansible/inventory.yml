@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+all:
+  vars:
+    ansible_user: root
+    ansible_ssh_private_key_file: /work/id
+    admin_password: "{{ lookup('file', '/work/adminpass') }}"
+    dns_forwarder: 10.78.0.1
+    # main = the point release, security = main + security updates,
+    # backports = the next Samba major version from trixie-backports.
+    samba_suite: main
+  hosts:
+    dc-native: {ansible_host: 10.78.0.11, realm: native.lab.test, workgroup: NATIVE}
+    dc-ct: {ansible_host: 10.78.0.12, realm: ct.lab.test, workgroup: CT}
+    client: {ansible_host: 10.78.0.20}

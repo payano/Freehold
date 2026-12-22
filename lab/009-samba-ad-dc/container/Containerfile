@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The same Debian packages as the native install, so that the comparison is
+# about the container and not about the Samba build.
+FROM docker.io/library/debian:trixie-slim
+# Backports needs its own newer libraries too (-t), not only src:samba.
+ARG SUITE=main
+COPY apt/debian.sources /etc/apt/sources.list.d/debian.sources
+COPY apt/samba-${SUITE}.pref /etc/apt/preferences.d/samba.pref
+RUN apt-get update \
+ && if [ "$SUITE" = backports ]; then T="-t trixie-backports"; else T=; fi \
+ && apt-get install -y --no-install-recommends $T \
+      samba-ad-dc samba-ad-provision krb5-user smbclient ldb-tools tdb-tools acl attr python3-cryptography python3-gpg iproute2 \
+ && rm -rf /var/lib/apt/lists/* /etc/samba/smb.conf
+COPY entrypoint.sh /usr/local/bin/entrypoint
+ENTRYPOINT ["/usr/local/bin/entrypoint"]

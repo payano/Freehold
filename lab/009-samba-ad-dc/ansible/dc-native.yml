@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Samba AD DC installed from Debian packages on the host.
+# Re-run with -e samba_suite=security|backports to upgrade.
+- name: Native Samba AD DC
+  hosts: dc-native
+  gather_facts: false
+  vars:
+    signd: /var/lib/samba/ntp_signd
+  tasks:
+    - name: Configure the package suites
+      ansible.builtin.copy:
+        src: ../container/apt/debian.sources
+        dest: /etc/apt/sources.list.d/debian.sources
+        mode: "0644"
+    - name: Select which suite Samba comes from
+      ansible.builtin.copy:
+        src: "../container/apt/samba-{{ samba_suite }}.pref"
+        dest: /etc/apt/preferences.d/samba.pref
+        mode: "0644"
+    - name: Stop systemd-resolved, it owns port 53 on loopback
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        state: stopped
+        enabled: false
+        masked: true
+    - name: Check for an existing domain
+      ansible.builtin.stat:
+        path: /var/lib/samba/private/sam.ldb
+      register: sam
+    - name: Use the forwarder until the DC answers
+      ansible.builtin.copy:
+        content: "nameserver {{ dns_forwarder }}\n"
+        dest: /etc/resolv.conf
+        follow: false
+        mode: "0644"
+      when: not sam.stat.exists
+    - name: Install Samba AD DC
+      ansible.builtin.apt:
+        name: [samba-ad-dc, samba-ad-provision, krb5-user, smbclient, ldb-tools, tdb-tools, acl, attr, chrony, python3-cryptography, python3-gpg]
+        update_cache: true
+        state: latest
+        install_recommends: false
+        # Backports needs its own newer libraries too, not only src:samba.
+        default_release: "{{ 'trixie-backports' if samba_suite == 'backports' else omit }}"
+    - name: Disable the member-server daemons
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+        masked: true
+      loop: [smbd, nmbd, winbind]
+    - name: Remove the packaged member-server configuration
+      ansible.builtin.file:
+        path: /etc/samba/smb.conf
+        state: absent
+      when: not sam.stat.exists
+    - name: Provision the domain
+      ansible.builtin.command:
+        argv: [samba-tool, domain, provision, "--realm={{ realm | upper }}", "--domain={{ workgroup }}", --server-role=dc,
+               --dns-backend=SAMBA_INTERNAL, "--adminpass={{ admin_password }}", "--option=dns forwarder = {{ dns_forwarder }}"]
+        creates: /var/lib/samba/private/sam.ldb
+      no_log: true
+    - name: Use the generated Kerberos configuration
+      ansible.builtin.copy:
+        src: /var/lib/samba/private/krb5.conf
+        dest: /etc/krb5.conf
+        remote_src: true
+        mode: "0644"
+    - name: Create the drop-in directories
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [samba-ad-dc.service.d, user-.slice.d]
+    - name: Restart the DC after a crash, which Debian's unit does not
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          StartLimitIntervalSec=0
+          [Service]
+          Restart=on-failure
+          RestartSec=2
+        dest: /etc/systemd/system/samba-ad-dc.service.d/restart.conf
+        mode: "0644"
+    - name: Reserve the DC's unprivileged ports (Global Catalog, dynamic RPC)
+      ansible.builtin.copy:
+        content: |
+          # Applies to every login user, including the service account.
+          [Slice]
+          SocketBindDeny=tcp:3268-3269
+          SocketBindDeny=tcp:49152-65535
+        dest: /etc/systemd/system/user-.slice.d/50-freehold-dc-ports.conf
+        mode: "0644"
+    - name: Start the DC
+      ansible.builtin.systemd_service:
+        name: samba-ad-dc
+        state: started
+        enabled: true
+        masked: false
+        daemon_reload: true
+    - name: Wait for LDAP, which opens after the first start has generated TLS keys
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 636
+    - name: Resolve through the DC itself
+      ansible.builtin.copy:
+        content: "search {{ realm }}\nnameserver 127.0.0.1\n"
+        dest: /etc/resolv.conf
+        mode: "0644"
+    - name: Let chrony use the signing socket
+      ansible.builtin.file:
+        path: "{{ signd }}"
+        state: directory
+        owner: root
+        group: _chrony
+        mode: "0750"
+    - name: Serve signed time
+      ansible.builtin.template:
+        src: chrony-ad.conf.j2
+        dest: /etc/chrony/conf.d/ad.conf
+        mode: "0644"
+      register: chrony
+    - name: Restart chrony
+      ansible.builtin.systemd_service:
+        name: chrony
+        state: restarted
+      when: chrony is changed

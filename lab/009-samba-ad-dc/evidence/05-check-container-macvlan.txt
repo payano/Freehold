@@ -1,0 +1,35 @@
+  -> container DC on the macvlan network
+PLAY RECAP *********************************************************************
+dc-ct                      : ok=14   changed=6    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+== ct.lab.test at 10.78.0.13
+  ok    DNS SRV (udp 53)                   0 100 389 dc-macvlan.ct.lab.test.
+  ok    DNS SRV (tcp 53)                   0 100 88 dc-macvlan.ct.lab.test.
+  ok    DNS: DC's address is reachable     10.78.0.13
+  ok    DNS forwarding                     199.232.174.132
+  ok    Kerberos AS (udp 88)               Default principal: Administrator@CT.LAB.TEST
+  ok    Kerberos AS+TGS (tcp 88)           cifs/dc-macvlan.ct.lab.test@CT.LAB.TEST: kvno = 1
+  ok    LDAP (389, Kerberos sealed)        dn: CN=Administrator,CN=Users,DC=ct,DC=lab,DC=test
+  ok    LDAP plain bind refused            ldap_bind: Strong(er) authentication required (8)
+  ok    LDAPS (636)                        u:CT\Administrator
+  ok    Global Catalog (3268)              dn: CN=Administrator,CN=Users,DC=ct,DC=lab,DC=test
+  ok    Global Catalog TLS (3269)          u:CT\Administrator
+  ok    CLDAP DC locator (udp 389)         Is a GC of the forest:                      yes
+  ok    SMB SYSVOL (445, Kerberos)         Policies                            D        0  Tue Dec 22 21:02:39 2026
+  ok    SMB SYSVOL ACL                     GROUP:BUILTIN\Administrators
+  ok    RPC endpoint mapper (135)          49153=drsuapi 49153=lsarpc 49154=samr 49154=netlogon
+  ok    RPC DRSUAPI on dynamic port        DSA object GUID: 87ee5d4b-4c57-4f97-98ea-10b74cfef667
+  ok    Join a computer                    Joined 'LABPC' to dns domain 'ct.lab.test'
+  ok    Machine account works              Join is OK
+  ok    Secure dynamic DNS update          10.78.0.77
+  ok    Create a GPO (writes SYSVOL)       GPO 'lab-17956' created as {63C66DA6-B54A-48F5-B161-6D6DB02716FF}
+  ok    Create a user                      User 'u53' added successfully
+  ok    Password change (kpasswd 464)      Password changed.
+  FAIL  Signed NTP (udp 123, MS-SNTP)      no reply (timed out)
+== ct.lab.test: 1 failed
+== the host and its rootless containers next to a macvlan DC
+host itself -> 10.78.0.13:                              53 NO  88 NO  389 NO  445 NO  
+rootless container (bridge) -> 10.78.0.13:              53 NO  88 NO  389 NO  445 NO  
+rootless container -> host.containers.internal:       53 NO  88 NO  389 NO  445 NO  
+rootless container resolves dc-macvlan.ct.lab.test to: nothing
+same, with --add-host dc-macvlan.ct.lab.test:host-gateway: 53 NO  88 NO  389 NO  445 NO  
+aardvark-dns listeners next to the DC: 0 in the host network namespace

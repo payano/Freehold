@@ -1,0 +1,37 @@
+== native, cold
+  before: 1 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3787 objects (0 errors)
+  stop                                           0.2 s
+  tar (cold)                                     0.1 s
+  start until LDAPS answers                      1.7 s
+  wiped: 0 files left
+  restore until LDAPS answers                    3.7 s
+  after: 1 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3787 objects (0 errors)
+== native, noxattr
+  before: 2 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3788 objects (0 errors)
+  stop                                           0.2 s
+  tar (noxattr)                                  0.1 s
+  start until LDAPS answers                      1.8 s
+  wiped: 0 files left
+  restore until LDAPS answers                    1.1 s
+  after: 2 marker user, 2 GPOs, sysvolcheck FAILED (ERROR(<class 'OSError'>): Could not access /var/lib/samba/sysvol/native.lab.test: No data available - [Errno 61] No data available: '/var/lib/samba/sy), dbcheck: Checked 3788 objects (0 errors)
+== native, samba-tool
+  before: 3 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3789 objects (0 errors)
+  domain backup offline (DC running)             5.0 s
+  samba-backup-2026-12-22T20-54-05.507740.tar.bz2 1716821 bytes
+  restore as DC-NATIVE (the old name): FAILS: ERROR(ldb): uncaught exception - Entry CN=DC-NATIVE,OU=Domain Controllers,DC=native,DC=lab,DC=test already exists
+  restore as DC-R19765 until LDAPS answers       9.4 s
+  after: 3 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3795 objects (0 errors)
+== container, cold
+== container, noxattr
+== container, samba-tool
+== protocol checks right after the samba-tool restores
+  FAIL  Signed NTP (udp 123, MS-SNTP)      no reply (timed out)
+== native.lab.test: 1 failed
+== ct.lab.test: 0 failed
+== after re-running the playbooks
+PLAY RECAP *********************************************************************
+dc-native                  : ok=16   changed=1    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+PLAY RECAP *********************************************************************
+dc-ct                      : ok=13   changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+== native.lab.test: 0 failed
+== ct.lab.test: 0 failed

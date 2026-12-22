@@ -1,0 +1,31 @@
+== the host's ephemeral port range: 32768	60999
+  -> container DC on the bridge network
+PLAY RECAP *********************************************************************
+dc-ct                      : ok=14   changed=6    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+== ct.lab.test at 10.78.0.12
+  ok    DNS SRV (udp 53)                   0 100 389 dc-bridge.ct.lab.test.
+  ok    DNS SRV (tcp 53)                   0 100 88 dc-bridge.ct.lab.test.
+  FAIL  DNS: DC's address is reachable     10.89.0.2
+  ok    DNS forwarding                     199.232.174.132
+  FAIL  Kerberos AS (udp 88)               kinit: Cannot contact any KDC for realm 'CT.LAB.TEST' while getting initial credentials
+  FAIL  Kerberos AS+TGS (tcp 88)           kinit: Cannot contact any KDC for realm 'CT.LAB.TEST' while getting initial credentials
+  FAIL  LDAP (389, Kerberos sealed)        
+  FAIL  LDAP plain bind refused            
+  FAIL  LDAPS (636)                        
+  FAIL  Global Catalog (3268)              
+  FAIL  Global Catalog TLS (3269)          
+  FAIL  CLDAP DC locator (udp 389)         Didn't find the cldap server!
+  FAIL  SMB SYSVOL (445, Kerberos)         do_connect: Connection to dc-bridge.ct.lab.test failed (Error NT_STATUS_IO_TIMEOUT)
+  FAIL  SMB SYSVOL ACL                     cli_full_connection failed! (NT_STATUS_IO_TIMEOUT)
+  FAIL  RPC endpoint mapper (135)          
+  FAIL  RPC DRSUAPI on dynamic port        
+  FAIL  Join a computer                    Failed to join domain: failed to find DC for domain CT - A domain controller for this domain was not found.
+  FAIL  Machine account works              Join to domain is not valid: {Access Denied} A process has requested access to an object but has not been granted those access rights.
+  FAIL  Secure dynamic DNS update          ; Communication with 10.89.0.2#53 failed: timed out
+  FAIL  Create a GPO (writes SYSVOL)       ERROR(runtime): uncaught exception - (3221226021, 'The object was not found.')
+  FAIL  Create a user                      
+  FAIL  Password change (kpasswd 464)      kpasswd: Cannot contact any KDC for requested realm getting initial ticket
+  FAIL  Signed NTP (udp 123, MS-SNTP)      IndexError: list index out of range
+== ct.lab.test: 20 failed
+== what the DC registered for itself in AD DNS
+10.89.0.2

@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The same Samba AD DC in a rootful Podman container (quadlet).
+#   -e net=host|macvlan|bridge              network; each has its own state directory
+#   -e samba_suite=main|security|backports  image to build and run
+- name: Containerised Samba AD DC
+  hosts: dc-ct
+  gather_facts: false
+  vars:
+    net: host
+    macvlan_ip: 10.78.0.13
+    state_dir: "/srv/samba-dc-{{ net }}"
+    signd: "{{ state_dir }}/lib/ntp_signd"
+  tasks:
+    - name: Stop systemd-resolved, it owns port 53 on loopback
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        state: stopped
+        enabled: false
+        masked: true
+    - name: Resolve through the forwarder
+      ansible.builtin.copy:
+        content: "nameserver {{ dns_forwarder }}\n"
+        dest: /etc/resolv.conf
+        follow: false
+        mode: "0644"
+    - name: Install Podman
+      ansible.builtin.apt:
+        name: [podman, uidmap, passt, aardvark-dns, nftables, catatonit, dbus-user-session, acl, attr, chrony]
+        update_cache: true
+        install_recommends: false
+    - name: Copy the image sources
+      ansible.builtin.copy:
+        src: ../container/
+        dest: /opt/samba-dc/
+        mode: preserve
+    - name: Build the image
+      ansible.builtin.command:
+        argv: [podman, build, --pull=newer, --build-arg, "SUITE={{ samba_suite }}", -t, "localhost/samba-dc:{{ samba_suite }}", /opt/samba-dc]
+      register: build
+      changed_when: "'Using cache' not in build.stdout"
+    - name: Store the administrator password as a secret
+      ansible.builtin.command:
+        argv: [podman, secret, create, --replace, samba-adminpass, "-"]
+        stdin: "{{ admin_password }}"
+        stdin_add_newline: false
+      no_log: true
+      changed_when: false
+    - name: Create the macvlan and bridge networks
+      ansible.builtin.command: "podman network create --ignore {{ item }}"
+      loop:
+        - -d macvlan -o parent=eth0 --subnet 10.78.0.0/24 --gateway 10.78.0.1 samba-macvlan
+        - --disable-dns samba-bridge
+      changed_when: false
+    - name: Create the state directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: ["{{ state_dir }}/lib", "{{ state_dir }}/etc", /etc/containers/systemd]
+    - name: Install the quadlet
+      ansible.builtin.template:
+        src: samba-dc.container.j2
+        dest: /etc/containers/systemd/samba-dc.container
+        mode: "0644"
+      register: quadlet
+    - name: Start the DC
+      ansible.builtin.systemd_service:
+        name: samba-dc
+        state: "{{ 'restarted' if quadlet is changed or build is changed else 'started' }}"
+        daemon_reload: true
+    - name: Wait for LDAP, which opens after the first start has provisioned and generated TLS keys
+      ansible.builtin.command: podman exec samba-dc sh -c 'ss -Hltn sport = :636 | grep -q .'
+      register: ldap
+      until: ldap.rc == 0
+      retries: 90
+      delay: 2
+      changed_when: false
+    - name: Let the host's chrony use the signing socket
+      ansible.builtin.file:
+        path: "{{ signd }}"
+        state: directory
+        owner: root
+        group: _chrony
+        mode: "0750"
+    - name: Serve signed time from the host
+      ansible.builtin.template:
+        src: chrony-ad.conf.j2
+        dest: /etc/chrony/conf.d/ad.conf
+        mode: "0644"
+      register: chrony
+    - name: Restart chrony
+      ansible.builtin.systemd_service:
+        name: chrony
+        state: restarted
+      when: chrony is changed

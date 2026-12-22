@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+# Domain members only trust time replies signed by the DC (MS-SNTP).
+allow 10.78.0.0/24
+ntpsigndsocket {{ signd }}

@@ -1,0 +1,45 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Samba AD DC in a container ({{ net }} network)
+
+[Container]
+Image=localhost/samba-dc:{{ samba_suite }}
+ContainerName=samba-dc
+HostName=dc-{{ net }}
+{% if net == 'host' %}
+Network=host
+{% elif net == 'macvlan' %}
+Network=samba-macvlan
+IP={{ macvlan_ip }}
+{% else %}
+Network=samba-bridge
+{# Publishing Samba's default RPC range (49152-65535) collides with the host's
+   ephemeral ports, so bridge mode gets a small range of its own. #}
+{% for p in [53, 88, 135, 139, 389, 445, 464, 636, 3268, 3269, '49152-49161'] %}
+PublishPort={{ p }}:{{ p }}/tcp
+{% endfor %}
+{% for p in [53, 88, 137, 138, 389, 464] %}
+PublishPort={{ p }}:{{ p }}/udp
+{% endfor %}
+{% endif %}
+# SYSVOL's security.NTACL xattr needs CAP_SYS_ADMIN in the initial user
+# namespace, so the container must be rootful and cannot use UserNS=.
+AddCapability=CAP_SYS_ADMIN
+NoNewPrivileges=true
+Volume={{ state_dir }}/lib:/var/lib/samba
+Volume={{ state_dir }}/etc:/etc/samba
+Secret=samba-adminpass,type=mount,target=adminpass
+Environment=REALM={{ realm | upper }} WORKGROUP={{ workgroup }} FORWARDER={{ dns_forwarder }}
+{% if net == 'bridge' %}
+Environment=RPC_PORTS=49152-49161
+{% endif %}
+# Samba tools in the container must find the DC itself.
+DNS=127.0.0.1
+StopTimeout=30
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

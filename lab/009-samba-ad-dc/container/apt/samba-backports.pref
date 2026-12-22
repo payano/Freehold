@@ -1,0 +1,4 @@
+Explanation: the next Samba major version
+Package: src:samba
+Pin: release n=trixie-backports
+Pin-Priority: 600

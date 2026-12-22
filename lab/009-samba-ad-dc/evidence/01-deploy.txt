@@ -1,0 +1,11 @@
+== lab
+client 6.12.122+deb13-cloud-amd64 13.8
+dc-ct 6.12.122+deb13-cloud-amd64 13.8
+dc-native 6.12.122+deb13-cloud-amd64 13.8
+PLAY RECAP *********************************************************************
+client                     : ok=5    changed=5    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+PLAY RECAP *********************************************************************
+dc-native                  : ok=19   changed=17   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+  -> container DC on the host network
+PLAY RECAP *********************************************************************
+dc-ct                      : ok=14   changed=11   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
