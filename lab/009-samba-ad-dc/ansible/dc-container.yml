@@ -34,7 +34,7 @@
         mode: preserve
     - name: Build the image; changed when the image ID differs from before
       ansible.builtin.shell: |
-        set -o pipefail
+        set -eo pipefail
         img=localhost/samba-dc:{{ samba_suite }}
         old=$(podman image inspect -f '{{ '{{' }}.Id{{ '}}' }}' "$img" 2>/dev/null || true)
         podman build -q --pull=newer --build-arg SUITE={{ samba_suite }} -t "$img" /opt/samba-dc >/dev/null
