@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible.
+[Unit]
+Description=Check the domain controller and renew its certificate
+After=samba-ad-dc.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/freehold-dc check

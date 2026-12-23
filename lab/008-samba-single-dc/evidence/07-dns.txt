@@ -1,0 +1,51 @@
+== internal
+  a domain name                                              NOERROR
+  SRV record of the domain                                   NOERROR
+  a name that does not exist, in the domain                  NXDOMAIN
+  a name that does not exist, on the internet                NOERROR
+  the same, asked directly at the forwarder                  NXDOMAIN
+  a large answer over TCP                                    status: NOERROR, 4 records
+  a bad DNSSEC signature (dnssec-failed.org)                 timed out
+  lookup of a domain name, 1000 times                        median 0.30 ms, slowest 1.6 ms
+  the same internet name, 200 times                          median 0.21 ms, slowest 1.0 ms
+  unsigned dynamic update                                    update failed: REFUSED
+  signed dynamic update (Kerberos)                           10.80.0.99
+  zone transfer to anyone                                    Transfer failed
+  DNS away while Samba restarts                              0.9 s
+  memory of the DNS server                                   3 MB
+  listening on port 53                                       dns[master] 
+== switch to BIND9_DLZ
+check_spn_alias_collision: trying to add SPN 'DNS/dcb.ad.beta.lab.test' on 'CN=dns-dcb,CN=Users,DC=ad,DC=beta,DC=lab,DC=test' when 'host/dcb.ad.beta.lab.test' is on 'CN=DCB,OU=Domain Controllers,DC=ad,DC=beta,DC=lab,DC=test'
+You have switched to using BIND9_DLZ as your dns backend, but still have the internal dns starting. Please make sure you add '-dns' to your server services line in your smb.conf.
+BIND 9.20; module: database"dlopen/usr/lib/x86_64-linux-gnu/samba/bind9/dlz_bind9_18.so";
+active
+== bind
+  a domain name                                              NOERROR
+  SRV record of the domain                                   NOERROR
+  a name that does not exist, in the domain                  NXDOMAIN
+  a name that does not exist, on the internet                NXDOMAIN
+  the same, asked directly at the forwarder                  NXDOMAIN
+  a large answer over TCP                                    status: NOERROR, 5 records
+  a bad DNSSEC signature (dnssec-failed.org)                 SERVFAIL
+  lookup of a domain name, 1000 times                        median 0.63 ms, slowest 1.2 ms
+  the same internet name, 200 times                          median 1.67 ms, slowest 2.4 ms
+  unsigned dynamic update                                    update failed: REFUSED
+  signed dynamic update (Kerberos)                           10.80.0.99
+  zone transfer to anyone                                    Transfer failed
+  DNS away while Samba restarts                              0.8 s
+  memory of the DNS server                                   65 MB
+  listening on port 53                                       named 
+    == ad.beta.lab.test: 0 failed
+PASS all protocol checks with BIND (expected: ok)
+    5
+PASS freehold-dc backup with BIND (expected: ok)
+    == ad.beta.lab.test: 23 failed
+PASS protocol checks when only named has stopped (expected: fail)
+== switch back to the internal DNS
+You have switched to using SAMBA_INTERNAL as your dns backend, but you still have samba starting looking for a BIND backend. Please remove the -dns from your server services line.
+active
+Dec 23 19:02:34 dcb named[7043]: client @0x7f8fe3581800 127.0.0.1#35746 (ad.beta.lab.test): zone transfer 'ad.beta.lab.test/IN' denied
+Dec 23 19:02:39 dcb named[7043]: samba_dlz: spnego update failed
+Dec 23 19:02:39 dcb named[7043]: client @0x7f8fe3548000 10.80.0.20#37028: updating zone 'ad.beta.lab.test/IN': update failed: rejected by secure update (REFUSED)
+    == ad.beta.lab.test: 0 failed
+PASS all protocol checks after switching back (expected: ok)

@@ -16,7 +16,9 @@ table inet freehold {
 {% if p.redirect_to is defined %}
 		{{ p.protocol }} dport {{ p.redirect_to }} ct status dnat ct original proto-dst {{ p.port }} accept
 {% else %}
-		{{ p.protocol }} dport {{ p.port }} accept
+{% for source in p.sources | default([none]) %}
+		{{ (source.family ~ ' saddr ' ~ source.net ~ ' ') if source else '' }}{{ p.protocol }} dport {{ p.port }}{{ '-' ~ p.to if p.to is defined else '' }} accept
+{% endfor %}
 {% endif %}
 {% endfor %}
 	}

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: First password of Administrator
+  delegate_to: localhost
+  become: false
+  no_log: true
+  ansible.builtin.set_fact:
+    samba_ad_password: >-
+      {{ (lookup('community.sops.sops', freehold_customer_dir ~ '/secrets.sops.yml') | from_yaml)[service.secrets['administrator-password']] }}
+
+# On stdin: command lines are visible to every user on the host.
+- name: New domain
+  no_log: true
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-dc, new, "{{ service.settings.realm }}", "{{ service.settings.workgroup }}"]
+    stdin: "{{ samba_ad_password }}"
+  register: samba_ad_created
+  changed_when: true
+  failed_when: false
+
+# Apart from the task above, which must stay hidden. The tool never prints the password.
+- name: The domain was created
+  ansible.builtin.assert:
+    that: samba_ad_created.rc == 0
+    fail_msg: "{{ samba_ad_created.stderr | default('freehold-dc could not run', true) }}"
+    quiet: true

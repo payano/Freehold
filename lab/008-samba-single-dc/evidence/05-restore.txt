@@ -1,0 +1,53 @@
+# backup
+    objectSid: S-1-5-21-1639536211-275267883-94685336 users=1006 groups=88 gpos=3 sysvol=a97fe846bdf3e7f8 ca=6A:24:17:32:8A:3C:B1:C7
+PASS freehold-dc backup (expected: ok)
+    took 35.1 s
+    Samba was away for 0.9 s
+host=dc1 realm=AD.ALFA.LAB.TEST dcs=1 samba=Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3 date=2026-12-23T19:06:59Z 
+    261 SHA256SUMS
+    54 dbcheck.txt
+    106598400 files.tar
+    116 info
+    47061220 samba-backup-2026-12-23T19-06-38.186941.tar.bz2
+# changes after the backup, which a restore cannot bring back
+    Sucessfully validated join to domain ad.alfa.lab.test
+PASS the client is trusted (expected: ok)
+machine password version 2
+PASS the client changes its machine password, as Windows does every 30 days (expected: ok)
+machine password version 3
+User 'late' added successfully
+# disaster: the VM and its disk are gone
+        15 s  empty Debian VM answers on SSH
+    dc1                        : ok=62   changed=37   unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+PASS site.yml with the backup (expected: ok)
+       196 s  playbook finished, the DC's own health check passes
+    ok
+PASS SYSVOL permissions are intact (expected: ok)
+      ok    Password change (kpasswd 464)      Password changed.
+      ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 2
+    == ad.alfa.lab.test: 0 failed
+PASS all protocol checks from the client (expected: ok)
+    took 8.1 s
+# the same domain?
+    objectSid: S-1-5-21-1639536211-275267883-94685336 users=1006 groups=88 gpos=3 sysvol=a97fe846bdf3e7f8 ca=6A:24:17:32:8A:3C:B1:C7
+PASS same objectSid (expected: ok)
+PASS same users (expected: ok)
+PASS same groups (expected: ok)
+PASS same gpos (expected: ok)
+PASS same sysvol (expected: ok)
+PASS same ca (expected: ok)
+    ERROR: Failed to get password for user 'late': Unable to find user "late"
+PASS the user made after the backup is gone (expected: fail)
+    Checked 4852 objects (0 errors)
+PASS dbcheck (expected: ok)
+    Password for anna@AD.ALFA.LAB.TEST: 
+    Warning: Your password will expire in 41 days on Wed Feb  3 19:01:59 2027
+PASS a user logs in, checked by the DC (expected: ok)
+# the computer that changed its password after the backup
+    kinit: Preauthentication failed while getting initial credentials
+PASS it is no longer trusted (expected: fail)
+    Password: pamtester: successfully authenticated
+PASS its users still log in with cached passwords (expected: ok)
+    Sucessfully validated join to domain ad.alfa.lab.test
+PASS joining it again repairs it (expected: ok)
+PASS a user who never logged in here can log in, so the client is online again (expected: ok)

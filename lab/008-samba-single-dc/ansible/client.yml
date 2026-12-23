@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A Linux workstation with the test tools. Joining is done by tests/join.sh; the real client setup is #11.
+- name: Test client
+  hosts: client
+  gather_facts: false
+  tasks:
+    - name: Tools
+      ansible.builtin.apt:
+        name: [krb5-user, ldap-utils, libsasl2-modules-gssapi-mit, smbclient, samba-common-bin, python3-samba, samba-ad-provision, samba-dsdb-modules,
+               bind9-dnsutils, bind9-utils, acl, attr, winbind, netcat-openbsd, adcli, sssd-ad, sssd-tools, libnss-sss, libpam-sss, pamtester]
+        update_cache: true
+        install_recommends: false
+    - name: Winbind is only a library here
+      ansible.builtin.systemd_service:
+        name: winbind
+        state: stopped
+        enabled: false
+    - name: No stub resolver, each test sets the DNS server
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        state: stopped
+        enabled: false
+        masked: true
+    - name: DNS through the office router
+      ansible.builtin.copy:
+        content: "nameserver 10.80.0.1\n"
+        dest: /etc/resolv.conf
+        follow: false
+        mode: "0644"
+    - name: Test scripts of lab 009
+      ansible.builtin.copy:
+        src: ../../009-samba-ad-dc/tests/
+        dest: /root/tests/
+        mode: preserve

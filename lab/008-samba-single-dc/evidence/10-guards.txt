@@ -1,0 +1,34 @@
+# restore refuses
+    dcs=1
+PASS the backup knows it is the only domain controller (expected: ok)
+    freehold-dc: the backup is damaged or incomplete
+PASS refused: a damaged backup
+    freehold-dc: the backup is from 'dc9', but this host is called 'dcb'; give it that name first
+PASS refused: another host's backup
+    freehold-dc: this host already holds a domain
+PASS refused: a good backup over a live domain
+    freehold-dc: this host already holds a domain
+PASS refused: a new domain over a live one
+    healthy
+PASS the live domain is untouched (expected: ok)
+# health and the hourly check
+    samba-ad-dc.service is not running;DNS does not answer for ad.beta.lab.test;DNS does not forward other names;Kerberos gives no ticket;LDAPS certificate is missing, wrong or expires within 30 days;
+PASS refused: health, with Samba stopped
+    See "systemctl status freehold-dc-check.service" and "journalctl -xeu freehold-dc-check.service" for details.
+PASS the hourly check fails (expected: fail)
+    Dec 23 19:06:10 dcb freehold-dc[1446]: ALERT samba-ad: LDAPS certificate is missing, wrong or expires within 30 days
+PASS and leaves alerts in the journal (expected: ok)
+    healthy again
+PASS a crash is repaired by systemd (expected: ok)
+    LDAPS certificate is missing, wrong or expires within 30 days
+PASS refused: health, with a certificate that has 20 days left
+    samba-ad: ok
+PASS the hourly check renews it, from the same CA (expected: ok)
+# creating a domain is cut off
+    freehold-dc: the domain has 2 domain controllers; join a new one instead of restoring files
+PASS refused: a backup of a domain with two domain controllers, on an empty host
+PASS killed after 4 seconds (expected: fail)
+PASS the half-made domain does not count (expected: fail)
+PASS the next run completes it (expected: ok)
+    12/23/26 19:08:07  12/24/26 05:08:07  krbtgt/AD.BETA.LAB.TEST@AD.BETA.LAB.TEST
+PASS with the right password for Administrator (expected: ok)

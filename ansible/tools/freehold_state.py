@@ -13,6 +13,7 @@ all that is needed to check that a secret exists. Every problem is reported at
 once on stderr, with exit code 1.
 """
 import argparse
+import ipaddress
 import json
 import re
 import sys
@@ -25,6 +26,11 @@ from jsonschema.exceptions import SchemaError
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 TOKEN_RE = re.compile(r"\{([a-z0-9_.]+)\}")
 SECRET_NAME_RE = re.compile(r"(password|passwd|secret|token|credential|private_key|api_key)")
+
+
+# Where a port with 'from' may be opened to: private and VPN ranges of any size, public
+# networks only as large as one organisation can own (/16, or /32 for IPv6).
+PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")]
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -89,7 +95,14 @@ def check_definition(where, d, problems):
             continue
         if "default" in spec:
             problems.schema(f"{where}: default of '{key}'", Draft202012Validator(spec), spec["default"])
+    for p in d.get("ports", []):
+        if p.get("to", p["port"]) < p["port"]:
+            problems.add(where, f"port range {p['port']}-{p['to']} ends before it starts")
+        if "from" in p and d["settings"].get(p["from"], {}).get("type") != "string":
+            problems.add(where, f"port {p['port']}: 'from' must name a text setting")
     if d["kind"] == "native":
+        if d.get("secrets") and (d["required"] or "role" not in d):
+            problems.add(where, "'secrets' needs an optional component with a role that uses them")
         return
     containers, backup = d["containers"], d["backup"]
     if d["version"] not in d["supported_versions"]:
@@ -170,6 +183,33 @@ def as_text(value):
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
+def too_wide(net):
+    if any(net.version == p.version and net.subnet_of(p) for p in PRIVATE):
+        return False
+    return net.prefixlen < (16 if net.version == 4 else 32)
+
+
+def open_ports(d, settings, where, problems):
+    """The definition's ports, with 'from' replaced by the networks in that setting."""
+    out = []
+    for p in d.get("ports", []):
+        p = dict(p)
+        if "from" in p:
+            key, p["sources"] = p.pop("from"), []
+            for text in str(settings.get(key, "")).split(","):
+                try:
+                    net = ipaddress.ip_network(text.strip())
+                except ValueError as err:
+                    problems.add(where, f"setting '{key}': {err}")
+                    break
+                if too_wide(net):
+                    problems.add(where, f"setting '{key}': {net} is too much of the internet")
+                    break
+                p["sources"].append({"family": "ip" if net.version == 4 else "ip6", "net": str(net)})
+        out.append(p)
+    return out
+
+
 def resolve_containers(d, want, version, settings, domain, where, problems):
     fqdn = f"{d['name']}.{domain}"
     tokens = {"version": version, "domain": domain, "fqdn": fqdn}
@@ -216,7 +256,7 @@ def resolve(services, state, names, customer, hosts, problems):
             if not required:
                 continue
             want = {"enabled": True}
-        for field in ("version", "auto_update", "rollback", "secrets"):
+        for field in ("version", "auto_update", "rollback"):
             if d["kind"] == "native" and field in want:
                 problems.add(where, f"'{field}' does not apply to a native component")
         if required and not want["enabled"]:
@@ -243,9 +283,9 @@ def resolve(services, state, names, customer, hosts, problems):
         if len(on) > 1 and not required and not d.get("multi_host"):
             problems.add(where, "can only run on one host")
         entry = {k: d.get(k) for k in ("name", "title", "kind", "health_check", "backup")}
-        entry.update(settings=settings, ports=d.get("ports", []), role=d.get("role", ""))
+        entry.update(settings=settings, ports=open_ports(d, settings, where, problems) if ok else [], role=d.get("role", ""))
         if d["kind"] == "native":
-            entry.update(version=d["version"], packages=d["packages"])
+            entry.update(version=d["version"], packages=d["packages"], secrets=given)
         else:
             version = want.get("version", d["version"])
             if version not in d["supported_versions"]:
@@ -270,7 +310,7 @@ def resolve(services, state, names, customer, hosts, problems):
         entries.sort(key=lambda e: (e["role"] == "proxy", e["name"]))
         if any("route" in e for e in entries) and not any(e["role"] == "proxy" for e in entries):
             problems.add("state", f"host '{host}' runs routed services but not the proxy")
-        opened = [(p["port"], p["protocol"]) for e in entries for p in e["ports"]]
+        opened = [(n, p["protocol"]) for e in entries for p in e["ports"] for n in range(p["port"], p.get("to", p["port"]) + 1)]
         for port in sorted({p for p in opened if opened.count(p) > 1}):
             problems.add("state", f"host '{host}': port {port[0]}/{port[1]} is used by several services")
     return {"customer": customer, "domain": state["domain"], "hosts": result}

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Restore, and never leave the backup behind
+  block:
+    - name: Copy the backup to the host
+      ansible.builtin.copy:
+        src: "{{ samba_ad_restore_from }}/"
+        dest: /var/lib/freehold/dc-restore/
+        owner: root
+        group: root
+        mode: "0600"
+        directory_mode: "0700"
+
+    - name: Restore it
+      ansible.builtin.command: /usr/local/sbin/freehold-dc restore /var/lib/freehold/dc-restore
+      register: samba_ad_restored
+      changed_when: true
+
+    - name: Warnings from the restore
+      when: samba_ad_restored.stdout | length > 0
+      ansible.builtin.debug:
+        msg: "{{ samba_ad_restored.stdout_lines }}"
+  always:
+    - name: Remove the copy, it holds every password hash
+      ansible.builtin.file:
+        path: /var/lib/freehold/dc-restore
+        state: absent

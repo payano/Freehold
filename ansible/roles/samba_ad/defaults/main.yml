@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# What to do on a host that has no domain yet. Give one of them on the command line, once:
+#   -e samba_ad_new_domain=true          create a new, empty domain
+#   -e samba_ad_restore_from=DIRECTORY   restore a backup made by "freehold-dc backup" (path on this machine)
+samba_ad_new_domain: false
+samba_ad_restore_from: ""
+samba_ad_state: /var/lib/samba

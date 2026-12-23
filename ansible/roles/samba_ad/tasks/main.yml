@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The customer's domain controller, from Debian's packages (spikes #8 and #9). Input: service.
+- name: Domain controller tool
+  ansible.builtin.copy:
+    src: freehold-dc
+    dest: /usr/local/sbin/freehold-dc
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Is there a domain on this host?
+  ansible.builtin.command: /usr/local/sbin/freehold-dc has-domain
+  register: samba_ad_domain
+  changed_when: false
+  failed_when: samba_ad_domain.rc not in [0, 3]
+
+# Otherwise a rebuilt host would quietly get a new, empty domain with another SID,
+# and every computer and user of the old one would be locked out.
+- name: Never create a domain by accident
+  ansible.builtin.assert:
+    that: samba_ad_domain.rc == 0 or ((samba_ad_new_domain | bool) != (samba_ad_restore_from | length > 0))
+    fail_msg: >-
+      {{ inventory_hostname }} has no domain. For a new customer: -e samba_ad_new_domain=true.
+      To restore a lost domain controller: -e samba_ad_restore_from=BACKUP_DIRECTORY
+    quiet: true
+
+- name: No stub resolver, it would hold port 53 on loopback
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: stopped
+    enabled: false
+    masked: true
+
+- name: File and member server daemons are not used on a domain controller
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop: [smbd, nmbd, winbind]
+
+- name: Drop-in directories
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item }}
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [samba-ad-dc.service.d, user-.slice.d]
+
+- name: Restart the domain controller after a crash, which Debian's unit does not
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/samba-ad-dc.service.d/50-freehold.conf
+    content: |
+      # Managed by Ansible.
+      [Unit]
+      StartLimitIntervalSec=0
+      [Service]
+      Restart=on-failure
+      RestartSec=2
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Login users and rootless containers cannot take the domain controller's ports
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/user-.slice.d/50-freehold-dc-ports.conf
+    content: |
+      # Managed by Ansible. Ports below 1024 are reserved for root already.
+      [Slice]
+      SocketBindDeny=tcp:3268-3269
+      SocketBindDeny=tcp:61000-61099
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create a new domain
+  when: samba_ad_domain.rc == 3 and samba_ad_new_domain | bool
+  ansible.builtin.include_tasks: new.yml
+
+- name: Restore the domain from a backup
+  when: samba_ad_domain.rc == 3 and samba_ad_restore_from | length > 0
+  ansible.builtin.include_tasks: restore.yml
+
+- name: Samba settings
+  ansible.builtin.blockinfile:
+    path: /etc/samba/smb.conf
+    insertafter: '^\[global\]'
+    marker: "# {mark} Managed by Ansible"
+    block: |
+      dns forwarder = {{ service.settings.dns_forwarders }}
+      rpc server dynamic port range = 61000-61099
+      disable netbios = yes
+      tls certfile = {{ samba_ad_state }}/private/tls/freehold-cert.pem
+      tls keyfile = {{ samba_ad_state }}/private/tls/freehold-key.pem
+      tls cafile = {{ samba_ad_state }}/private/tls/freehold-ca.pem
+    validate: testparm -s %s
+    mode: "0644"
+
+- name: Kerberos configuration of the domain
+  ansible.builtin.copy:
+    src: "{{ samba_ad_state }}/private/krb5.conf"
+    dest: /etc/krb5.conf
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Certificate for LDAPS
+  ansible.builtin.command: /usr/local/sbin/freehold-dc tls
+  register: samba_ad_tls
+  changed_when: samba_ad_tls.stdout is match('changed')
+
+- name: Domain controller starts at boot
+  ansible.builtin.systemd_service:
+    name: samba-ad-dc
+    state: started
+    enabled: true
+    masked: false
+    daemon_reload: true
+
+- name: Samba runs with its current files
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-host, activate, samba-ad-dc, /etc/samba/smb.conf, /etc/systemd/system/samba-ad-dc.service.d/50-freehold.conf,
+           --, /usr/local/sbin/freehold-dc, restart]
+  register: samba_ad_activated
+  changed_when: samba_ad_activated.stdout is match('changed')
+
+- name: The host resolves through its own domain controller
+  ansible.builtin.copy:
+    content: "# Managed by Ansible.\nsearch {{ service.settings.realm }}\nnameserver 127.0.0.1\n"
+    dest: /etc/resolv.conf
+    follow: false
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Chrony may use Samba's signing socket
+  ansible.builtin.file:
+    path: "{{ samba_ad_state }}/ntp_signd"
+    state: directory
+    owner: root
+    group: _chrony
+    mode: "0750"
+
+- name: Signed time for domain members
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/freehold-ad.conf
+    content: |
+      # Managed by Ansible. Windows members only trust replies signed by the domain controller.
+      {% for net in service.settings.client_networks.split(',') %}
+      allow {{ net | trim }}
+      {% endfor %}
+      ntpsigndsocket {{ samba_ad_state }}/ntp_signd
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Chrony runs with its current files
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-host, activate, chrony, /etc/chrony/conf.d/freehold-ad.conf, --, systemctl, restart, chrony.service]
+  register: samba_ad_chrony
+  changed_when: samba_ad_chrony.stdout is match('changed')
+
+- name: Hourly check
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [freehold-dc-check.service, freehold-dc-check.timer]
+
+- name: Hourly check starts at boot
+  ansible.builtin.systemd_service:
+    name: freehold-dc-check.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: The domain controller answers
+  ansible.builtin.command: /usr/local/sbin/freehold-dc health
+  register: samba_ad_health
+  retries: 10
+  delay: 2
+  until: samba_ad_health.rc == 0
+  changed_when: false
