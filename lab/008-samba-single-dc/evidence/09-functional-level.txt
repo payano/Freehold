@@ -1,0 +1,14 @@
+before:
+  Domain: (Windows) 2008 R2
+  Lowest: (Windows) 2008 R2
+ERROR: Domain function level can't be higher than the lowest function level of a DC!
+schema: objectVersion: 88
+Skip Domain Update 88: 434bb40d-dbc9-4fe7-81d4-d57229f7b080
+Skip Domain Update 89: a0c238ba-9e30-4ee6-80a6-43f731e9a5cd
+Forest function level changed!
+All changes applied successfully!
+after:
+  Domain: (Windows) 2016
+  Lowest: (Windows) 2016
+Checked 3866 objects (0 errors)
+== ad.beta.lab.test: 0 failed

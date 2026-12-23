@@ -157,6 +157,42 @@ class StateTest(unittest.TestCase):
         freehold_state.load_services([ANSIBLE / "services"], problems)
         self.assertEqual(problems, [])
 
+    def native(self, **changes):
+        self.d = {"name": "app", "title": "Native", "kind": "native", "version": "debian-13", "required": False, "role": "app",
+                  "packages": ["app"], "secrets": {"db-password": "Password"},
+                  "settings": {"networks": {"type": "string", "description": "Networks", "default": "10.0.0.0/8, fd00::/8"}},
+                  "ports": [{"port": 6000, "to": 6009, "protocol": "tcp", "from": "networks"}],
+                  "health_check": {"unit": "app.service"}, "backup": {"stateless": True}, **changes}
+
+    def test_native_secrets_and_port_sources(self):
+        self.native()
+        app = self.app()
+        self.assertEqual(app["secrets"], {"db-password": "app-database"})
+        self.assertEqual(app["ports"], [{"port": 6000, "to": 6009, "protocol": "tcp", "sources": [
+            {"family": "ip", "net": "10.0.0.0/8"}, {"family": "ip6", "net": "fd00::/8"}]}])
+
+    def test_native_secret_must_exist_and_be_used(self):
+        self.native()
+        self.s["services"]["app"]["secrets"] = {}
+        self.refused("needs a secret for 'db-password'")
+        self.native(role="app")
+        del self.d["role"]
+        self.refused("'secrets' needs an optional component with a role")
+
+    def test_bad_networks_are_refused(self):
+        self.native()
+        for text in ("10.0.0.1/8", "office", ""):
+            self.s["services"]["app"]["settings"] = {"networks": text}
+            self.refused("setting 'networks'")
+
+    def test_bad_port_ranges_are_refused(self):
+        self.native(ports=[{"port": 6009, "to": 6000, "protocol": "tcp"}])
+        self.refused("ends before it starts")
+        self.native(ports=[{"port": 6000, "protocol": "tcp", "from": "nets"}])
+        self.refused("'from' must name a text setting")
+        self.native(ports=[{"port": 6000, "to": 6009, "protocol": "tcp"}, {"port": 6005, "protocol": "tcp"}])
+        self.refused("port 6005/tcp is used by several services")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@
     "version": {"type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z._-]*$"},
     "role": {"description": "Ansible role that deploys the service, when the generic one is not enough", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
     "ports": {
-      "description": "Ports opened in the host firewall. redirect_to: the unprivileged port a rootless service really listens on.",
+      "description": "Ports opened in the host firewall. to: last port of a range. from: the setting with the networks that may connect (default: everyone). redirect_to: the unprivileged port a rootless service really listens on.",
       "type": "array",
       "items": {
         "type": "object",
@@ -19,8 +19,11 @@
         "properties": {
           "port": {"$ref": "#/$defs/port"},
           "protocol": {"enum": ["tcp", "udp"]},
+          "to": {"$ref": "#/$defs/port"},
+          "from": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
           "redirect_to": {"type": "integer", "minimum": 1024, "maximum": 65535}
         },
+        "not": {"required": ["redirect_to"], "anyOf": [{"required": ["to"]}, {"required": ["from"]}]},
         "additionalProperties": false
       }
     },
@@ -110,6 +113,10 @@
       "version": {"description": "Native components follow the Debian release", "const": "debian-13"},
       "packages": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.+-]+$"}},
       "required": {"description": "Part of every host; cannot be switched off", "type": "boolean"},
+      "secrets": {
+        "description": "Secrets the component's role needs: slot name -> what it is",
+        "type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"type": "string", "minLength": 3}
+      },
       "health_check": {
         "type": "object", "required": ["unit"], "additionalProperties": false,
         "properties": {"unit": {"type": "string", "pattern": "^[a-zA-Z0-9@._-]+\\.(service|timer|socket)$"}}

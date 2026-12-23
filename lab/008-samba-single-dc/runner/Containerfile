@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The runner of lab 003 (Ansible as the project pins it, SOPS, QEMU) with this lab's VMs.
+FROM freehold-lab-003
+COPY vms.sh qmp.py /usr/local/lib/freehold-lab/
+RUN ln -sf /usr/local/lib/freehold-lab/vms.sh /usr/local/bin/vms

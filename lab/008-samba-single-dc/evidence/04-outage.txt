@@ -1,0 +1,44 @@
+# the domain controller is up
+    Password: pamtester: successfully authenticated
+    pamtester: account management done.
+PASS anna logs in (her password is now cached) (expected: ok)
+    Password: pamtester: Authentication failure
+PASS a wrong password is refused (expected: fail)
+Password for anna@AD.ALFA.LAB.TEST: 
+Warning: Your password will expire in 41 days on Wed Feb  3 18:03:53 2027
+host/client.ad.alfa.lab.test@AD.ALFA.LAB.TEST: kvno = 2
+    logged in as anna
+PASS single sign-on to a service with a ticket (expected: ok)
+    199.232.174.132 STREAM debian.map.fastlydns.net
+PASS internet names, DNS through the router (expected: ok)
+# the domain controller is down: power off
+    Password: pamtester: successfully authenticated
+    pamtester: account management done.
+PASS anna logs in with the cached password (expected: ok)
+    took 12.3 s
+    Password: pamtester: successfully authenticated
+    pamtester: account management done.
+PASS and again, now that SSSD knows it is offline (expected: ok)
+    took 6.3 s
+    Password: pamtester: Authentication failure
+PASS a wrong password is still refused (expected: fail)
+    Password: pamtester: Authentication failure
+PASS bo, who never logged in here, cannot log in (expected: fail)
+    uid=468202153(anna) gid=468200513(domain users) groups=468200513(domain users)
+PASS anna's groups are known (expected: ok)
+    logged in as anna
+PASS a service ticket she already has still works (expected: ok)
+    kinit: Cannot contact any KDC for realm 'AD.ALFA.LAB.TEST' while getting initial credentials
+PASS no new Kerberos ticket (expected: fail)
+    kpasswd: Cannot contact any KDC for requested realm getting initial ticket
+PASS no password change (expected: fail)
+    199.232.174.132 STREAM debian.map.fastlydns.net
+PASS internet names, DNS through the router (expected: ok)
+    10.80.0.11      STREAM dc1.ad.alfa.lab.test
+PASS AD names the router has asked for lately (it caches them for 15 minutes) (expected: ok)
+PASS other AD names (expected: fail)
+PASS internet names, when clients use the domain controller as their DNS server (expected: fail)
+# the domain controller is back
+    from power on until it answers everything: 16.5 s
+PASS bo, who never logged in here, can log in (expected: ok)
+    after another 91.2 s

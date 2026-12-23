@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Domain controller tool. Installed by Ansible, run as root.
+#
+#   freehold-dc backup DIR         write a complete backup to the empty or new directory DIR
+#   freehold-dc restore DIR        put a backup back on a host without a domain, as the same DC
+#   freehold-dc health             does the DC answer? One line per problem, exit 1 if any
+#   freehold-dc check              renew the certificate when needed, then health; alerts go to the journal
+#   freehold-dc tls                make or renew the LDAPS certificate
+#   freehold-dc restart            restart Samba and wait until it answers
+#   freehold-dc has-domain         exit 0 if this host holds a domain, 3 if not
+#   freehold-dc new REALM NAME     create a domain; Administrator's password on stdin
+#
+# A backup holds two independent copies:
+#   files.tar                 Samba's files, copied with the DC stopped for a moment. "restore" uses
+#                             this one: same DC name, same certificate, nothing to change on clients.
+#   samba-backup-*.tar.bz2    from "samba-tool domain backup offline". Samba's own format, restored
+#                             with "samba-tool domain backup restore", which needs a new DC name.
+# Both contain every password hash and the domain's keys. Encrypt them before they leave the host.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+LIB=/var/lib/samba ETC=/etc/samba UNIT=samba-ad-dc.service
+TLS=$LIB/private/tls SAM=$LIB/private/sam.ldb BUSY=$LIB/private/freehold-in-progress
+XATTR=(--xattrs '--xattrs-include=*' --acls --numeric-owner)
+
+die() { echo "freehold-dc: $*" >&2; exit 1; }
+conf() { testparm -s --parameter-name="$1" 2>/dev/null; }
+has_domain() { [ -e "$SAM" ] && [ ! -e "$BUSY" ]; }
+wait_up() { for _ in $(seq 150); do [ -n "$(ss -Hltn 'sport = :636')" ] && [ -n "$(ss -Hltn 'sport = :53')" ] && return; sleep 0.2; done; die "Samba did not start"; }
+# Domain controllers, writable (group 516) and read-only (521).
+dcs() { ldbsearch -H "$SAM" '(&(objectClass=computer)(|(primaryGroupID=516)(primaryGroupID=521)))' cn 2>/dev/null | grep -c '^cn: '; }
+# Remove only what an interrupted "new" or "restore" left: a domain nobody has used.
+clear_unfinished() {
+  [ -e "$SAM" ] && [ ! -e "$BUSY" ] && die "this host already holds a domain"
+  systemctl stop "$UNIT"
+  rm -rf "${LIB:?}"/* "${ETC:?}"/smb.conf
+  mkdir -p "$LIB/private"; touch "$BUSY"
+}
+
+new() {
+  local pass
+  IFS= read -r pass || [ -n "$pass" ] || die "no password on stdin"
+  clear_unfinished
+  # Without --adminpass Samba sets a random password; the real one follows on stdin.
+  samba-tool domain provision --realm="${1^^}" --domain="$2" --server-role=dc --dns-backend=SAMBA_INTERNAL >/dev/null 2>&1 \
+    || die "samba-tool domain provision failed"
+  # Provisioning copies the host's old resolver into smb.conf; the role sets the real forwarders.
+  sed -i '/^[[:space:]]*dns forwarder/d' "$ETC/smb.conf"
+  printf '%s\n%s\n' "$pass" "$pass" | setsid samba-tool user setpassword Administrator >/dev/null 2>&1 \
+    || die "Samba refused Administrator's password (7 characters or more, of three kinds)"
+  rm "$BUSY"
+}
+
+tls() { # a private CA, kept with the domain, so that a restored DC is trusted as before
+  local name realm days
+  name=$(conf 'netbios name'); realm=$(conf realm)
+  name=${name,,}.${realm,,}
+  mkdir -p "$TLS"; chmod 700 "$TLS"
+  if [ ! -s "$TLS/freehold-ca.pem" ]; then
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 7300 -subj "/CN=${realm,,} domain controller CA" \
+      -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+      -addext "nameConstraints=critical,permitted;DNS:${realm,,}" \
+      -keyout "$TLS/freehold-ca-key.pem" -out "$TLS/ca.new" 2>/dev/null
+    mv "$TLS/ca.new" "$TLS/freehold-ca.pem"
+  fi
+  days=$((60 * 86400))
+  if [ -s "$TLS/freehold-cert.pem" ] && [ -s "$TLS/freehold-key.pem" ] \
+     && openssl x509 -in "$TLS/freehold-cert.pem" -noout -checkend $days >/dev/null \
+     && grep -q 'does match' <<<"$(openssl x509 -in "$TLS/freehold-cert.pem" -noout -checkhost "$name")" \
+     && openssl verify -CAfile "$TLS/freehold-ca.pem" "$TLS/freehold-cert.pem" >/dev/null 2>&1; then
+    return
+  fi
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=$name" -keyout "$TLS/key.new" -out "$TLS/csr" 2>/dev/null
+  printf 'subjectAltName=DNS:%s,DNS:%s\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\n' "$name" "${realm,,}" >"$TLS/ext"
+  openssl x509 -req -in "$TLS/csr" -CA "$TLS/freehold-ca.pem" -CAkey "$TLS/freehold-ca-key.pem" -days 397 -extfile "$TLS/ext" -out "$TLS/cert.new" 2>/dev/null
+  mv "$TLS/key.new" "$TLS/freehold-key.pem"; mv "$TLS/cert.new" "$TLS/freehold-cert.pem"; rm "$TLS/csr" "$TLS/ext"
+  echo "changed: new certificate for $name"
+  if systemctl -q is-active "$UNIT"; then restart; fi
+}
+
+restart() { systemctl restart "$UNIT"; wait_up; }
+
+backup() {
+  local dir=$1 rc=0 n
+  has_domain || die "no domain on this host"
+  n=$(dcs) || die "cannot count the domain controllers"
+  mkdir -p "$dir"; [ -z "$(ls -A "$dir")" ] || die "$dir is not empty"
+  samba-tool dbcheck --cross-ncs >"$dir/dbcheck.txt" 2>&1 || { echo "freehold-dc: dbcheck found errors, see $dir/dbcheck.txt" >&2; rc=1; }
+  samba-tool domain backup offline --targetdir="$dir" >"$dir/log" 2>&1 || { tail -3 "$dir/log" >&2; die "samba-tool domain backup failed"; }
+  rm "$dir/log"
+  # Samba's databases change together, so they are copied while nothing writes to them.
+  trap 'systemctl start "$UNIT"' EXIT
+  systemctl stop "$UNIT"
+  tar "${XATTR[@]}" -C / -cf "$dir/files.tar" --exclude='*.sock' --exclude="${LIB#/}/ntp_signd/socket" --warning=no-file-ignored "${LIB#/}" "${ETC#/}"
+  systemctl start "$UNIT"; trap - EXIT
+  wait_up
+  { echo "host=$(hostname -s)"; echo "realm=$(conf realm)"; echo "dcs=$n"; echo "samba=$(samba -V)"; echo "date=$(date -u +%FT%TZ)"; } >"$dir/info"
+  (cd "$dir" && sha256sum -- info files.tar samba-backup-*.tar.bz2 >SHA256SUMS)
+  return "$rc"
+}
+
+restore() {
+  local dir; dir=$(realpath "$1")
+  (cd "$dir" && sha256sum --quiet -c SHA256SUMS) || die "the backup is damaged or incomplete"
+  get() { sed -n "s/^$1=//p" "$dir/info"; }
+  [ "$(get host)" = "$(hostname -s)" ] || die "the backup is from '$(get host)', but this host is called '$(hostname -s)'; give it that name first"
+  [ ! -e "$SAM" ] || [ -e "$BUSY" ] || die "this host already holds a domain"
+  # Other DCs have seen newer changes and would ignore this one's next ones (USN rollback).
+  [ "$(get dcs)" = 1 ] || die "the domain has $(get dcs) domain controllers; join a new one instead of restoring files"
+  clear_unfinished
+  rm "$ETC/smb.conf" 2>/dev/null || true
+  tar "${XATTR[@]}" -C / -xf "$dir/files.tar"
+  samba-tool dbcheck --cross-ncs >/dev/null || die "dbcheck finds errors in the restored database"
+  rm -f "$BUSY"
+}
+
+health() {
+  local realm dc cache bad=0; realm=$(conf realm); realm=${realm,,}; dc=$(conf 'netbios name'); dc=${dc,,}.$realm
+  no() { echo "$*"; bad=1; }
+  systemctl -q is-active "$UNIT" || no "$UNIT is not running"
+  grep -qi "$dc" <<<"$(dig +short +time=2 +tries=1 @127.0.0.1 "_ldap._tcp.dc._msdcs.$realm" SRV)" || no "DNS does not answer for $realm"
+  grep -q 'status: NOERROR' <<<"$(dig +time=2 +tries=1 @127.0.0.1 org NS)" || no "DNS does not forward other names"
+  cache=$(mktemp)
+  # The DC's own account: tests the KDC and the database without a stored password.
+  if ! KRB5CCNAME=FILE:$cache timeout 10 kinit -k -t "$LIB/private/secrets.keytab" "$(conf 'netbios name')\$@${realm^^}" 2>/dev/null; then no "Kerberos gives no ticket"
+  elif ! KRB5CCNAME=FILE:$cache timeout 10 smbclient --use-kerberos=required --use-krb5-ccache="$cache" "//$dc/sysvol" -c ls >/dev/null 2>&1; then no "SYSVOL cannot be read"; fi
+  rm -f "$cache"
+  openssl s_client -connect 127.0.0.1:636 -servername "$dc" -verify_hostname "$dc" -CAfile "$TLS/freehold-ca.pem" -verify_return_error </dev/null 2>/dev/null \
+         | openssl x509 -noout -checkend $((30 * 86400)) >/dev/null 2>&1 || no "LDAPS certificate is missing, wrong or expires within 30 days"
+  [ "$(df --output=pcent "$LIB" | tail -1 | tr -dc 0-9)" -lt 90 ] || no "disk is more than 90% full"
+  return "$bad"
+}
+
+check() {
+  local out line; tls
+  out=$(health) || { while IFS= read -r line; do echo "<3>ALERT samba-ad: $line"; done <<<"$out"; return 1; }
+  echo "samba-ad: ok"
+}
+
+[ "$(id -u)" = 0 ] || die "must run as root"
+case ${1:-} in
+  has-domain) has_domain || exit 3 ;;
+  new) [ $# = 3 ] || die "usage: new REALM NAME"; new "$2" "$3" ;;
+  backup|restore) [ $# = 2 ] || die "usage: $1 DIR"; "$1" "$2" ;;
+  tls|restart|health|check) "$1" ;;
+  *) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

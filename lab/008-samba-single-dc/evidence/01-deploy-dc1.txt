@@ -1,0 +1,4 @@
+dc1                        : ok=62   changed=38   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+  site.yml alfa -e samba_ad_new_domain=true: 181 s
+dc1                        : ok=59   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+  site.yml alfa: 69 s

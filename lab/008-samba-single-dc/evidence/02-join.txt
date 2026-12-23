@@ -1,0 +1,6 @@
+1000 users, 50 groups, 40 MB in SYSVOL
+User 'anna' added successfully
+User 'bo' added successfully
+    Sucessfully validated join to domain ad.alfa.lab.test
+PASS the client is joined (expected: ok)
+PASS a domain user is known (expected: ok)

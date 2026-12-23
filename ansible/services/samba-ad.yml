@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: samba-ad
+title: Active Directory domain controller
+kind: native
+version: debian-13
+required: false
+role: samba_ad
+packages: [samba-ad-dc, samba-ad-provision, krb5-user, smbclient, ldb-tools, tdb-tools, acl, attr, openssl, bind9-dnsutils, python3-cryptography, python3-gpg]
+# 'from': AD must never be reachable from the internet, nor its DNS be an open resolver.
+ports:
+  - {port: 53, protocol: tcp, from: client_networks}
+  - {port: 53, protocol: udp, from: client_networks}
+  - {port: 88, protocol: tcp, from: client_networks}
+  - {port: 88, protocol: udp, from: client_networks}
+  - {port: 123, protocol: udp, from: client_networks}
+  - {port: 135, protocol: tcp, from: client_networks}
+  - {port: 389, protocol: tcp, from: client_networks}
+  - {port: 389, protocol: udp, from: client_networks}
+  - {port: 445, protocol: tcp, from: client_networks}
+  - {port: 464, protocol: tcp, from: client_networks}
+  - {port: 464, protocol: udp, from: client_networks}
+  - {port: 636, protocol: tcp, from: client_networks}
+  - {port: 3268, protocol: tcp, to: 3269, from: client_networks}
+  # Dynamic RPC. Above the kernel's ephemeral range, so nothing else can be using a port here.
+  - {port: 61000, protocol: tcp, to: 61099, from: client_networks}
+settings:
+  realm:
+    type: string
+    description: DNS name of the AD domain. A subdomain of a domain the customer owns, for example ad.example.org. Cannot be changed later.
+    pattern: '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.){2,}[a-z][a-z0-9-]*$'
+  workgroup:
+    type: string
+    description: Short (NetBIOS) domain name, the part before the backslash in EXAMPLE\anna. Cannot be changed later.
+    pattern: '^[A-Z][A-Z0-9-]{0,14}$'
+  client_networks:
+    type: string
+    description: Networks that may reach the domain controller, separated by commas. Never the whole internet.
+    pattern: '^[0-9a-f.:/]+(, ?[0-9a-f.:/]+)*$'
+  dns_forwarders:
+    type: string
+    description: DNS servers for all other names, separated by spaces
+    pattern: '^[0-9a-f.:]+( [0-9a-f.:]+)*$'
+secrets:
+  administrator-password: First password of the domain's Administrator account
+health_check: {unit: samba-ad-dc.service}
+backup: {paths: [/var/lib/samba, /etc/samba]}
