@@ -1,0 +1,27 @@
+PASS deploy old version (expected: ok)
+17.5
+CREATE TABLE
+INSERT 0 1
+PASS upgrade = change the image tag, restart the unit (expected: ok)
+17.6
+PASS data after upgrade (expected: ok)
+PASS roll back = old tag, restart (expected: ok)
+17.5
+PASS data after rollback (expected: ok)
+PASS online dump streamed into restic (expected: ok)
+owner inside the volume, seen from the host: 100069:100069
+PASS cold volume backup by restic as root (expected: ok)
+PASS wipe the volume (expected: ok)
+    Summary: Restored 1010 files/dirs (38.581 MiB) in 0:00
+PASS restore the volume (expected: ok)
+PASS owner restored (expected: ok)
+PASS service starts on the restored volume (expected: ok)
+PASS data after volume restore (expected: ok)
+PASS wipe the volume again (expected: ok)
+PASS deploy the newer version empty (expected: ok)
+     set_config 
+    ------------
+     
+    (1 row)
+PASS load the dump into the newer version (expected: ok)
+PASS data after dump restore (expected: ok)

@@ -1,0 +1,10 @@
+    node_exporter_build_info{branch="debian/sid",goarch="amd64",goos="linux",goversion="go1.24
+PASS native agent answers (expected: ok)
+    node_exporter_build_info{branch="HEAD",goarch="amd64",goos="linux",goversion="go1.23.6",re
+PASS container agent answers (expected: ok)
+# stop the service account's systemd user manager and its containers
+    node_exporter_build_info{branch="debian/sid",goarch="amd64",goos="linux",goversion="go1.24
+PASS native agent answers with the container account down (expected: ok)
+PASS container agent answers with the container account down (expected: fail)
+    inactive
+PASS native agent sees the failure (user@1000 not active) (expected: ok)
