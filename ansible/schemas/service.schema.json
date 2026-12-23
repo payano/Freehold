@@ -47,6 +47,7 @@
         "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}
       },
       "auto_update": {"type": "boolean"},
+      "health_timeout": {"description": "Seconds the service may take to become healthy after a start, e.g. while it migrates its database", "type": "integer", "minimum": 10, "maximum": 3600, "default": 60},
       "multi_host": {"description": "May run on several hosts of one customer", "type": "boolean"},
       "socket_activated": {"description": "systemd owns the listening sockets on the redirect_to ports", "type": "boolean"},
       "secrets": {

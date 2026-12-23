@@ -97,6 +97,7 @@ Someone who is removed can still read old versions in git, so also change the se
 
 `freehold-update.timer` runs `freehold-host update` every night: health check, backup, pull, restart, health check. Podman's own timer is masked.
 
+- **Image names:** a container runs from `localhost/freehold/CONTAINER:current`. Only its own deployment, update or rollback moves that name, so services can share a published image.
 - **Backup contract:** before an update the job runs `/usr/local/sbin/freehold-backup SERVICE` as root. Exit code 0 means the backup is safe. Any other result, or no such command, stops all updates on the host. The definition's `backup` field is in `/etc/freehold/services/SERVICE.json`.
 - **Alerts:** journal lines with priority `err` starting with `ALERT`, a failed `freehold-update.service`, and `/var/lib/freehold/update-status.json`.
 - **Going back:** add `rollback: [CONTAINER]` to the service and run `site.yml`. If the new version has already changed its data, also restore the backup taken before the update.
@@ -120,5 +121,7 @@ The `freehold` account has UID and GID 5000 and the subordinate range 400000–4
 1. Write `services/NAME.yml`; `schemas/service.schema.json` describes every field. A health check and a backup are required, and every volume must be covered by the backup.
 2. `python3 tools/freehold_state.py services --services services`
 3. Switch it on in a test customer's `state.yml` and run `site.yml`. `freehold-host audit` checks the result against the platform rules.
+
+If the service may need more than 60 seconds to start, for example to migrate its database, set `health_timeout`.
 
 Containers run with a read-only root and no capabilities. Add only what the image needs, with `tmpfs`, `volumes` and `capabilities`.

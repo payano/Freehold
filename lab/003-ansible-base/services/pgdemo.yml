@@ -21,6 +21,11 @@ containers:
     volumes: {db: /var/lib/postgresql/data}
     tmpfs: [/tmp, /var/run/postgresql]
     capabilities: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  # Shares the database's image, as an application and its worker often do.
+  worker:
+    image: registry.lab.test:5000/pg:{version}
+    command: [sleep, infinity]
+    tmpfs: [/var/lib/postgresql/data]
   app:
     image: docker.io/traefik/whoami:v1.11.0
     env: {WHOAMI_NAME: "{setting.greeting}"}

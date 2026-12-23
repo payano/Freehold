@@ -50,7 +50,15 @@ Assertions need no extra code, but an admin interface could only use them by run
 
 ### Update job: pull per container (chosen) or `podman auto-update`
 
-Decision #5 describes the job with `podman auto-update --rollback=false`. That command updates every labelled container and has no option to leave one out (Evidence, block 7), but this issue requires unhealthy stacks to be skipped. The job therefore pulls and restarts per container, and keeps the decision's order and its `:running` and `:previous` tags. The `AutoUpdate` label is no longer used at all. That also removes the path in CVE-2026-121885, which decision #5 lists as a remaining risk.
+Decision #5 describes the job with `podman auto-update --rollback=false`. That command updates every labelled container and has no option to leave one out (Evidence, block 7), but this issue requires unhealthy stacks to be skipped. The job therefore pulls and restarts per container, in the decision's order and with its `:previous` tag. The decision's temporary `:running` tag is not needed, for the reason in the next section. The `AutoUpdate` label is no longer used at all. That also removes the path in CVE-2026-121885, which decision #5 lists as a remaining risk.
+
+### Image names: one local name per container (chosen) or the published name
+
+All containers of the service account share one image store. If units used the published name, an update of one stack would change what every other stack on the same image starts next, also a paused or unhealthy one. PostgreSQL would be the usual case. Each container therefore runs from `localhost/freehold/CONTAINER:current`, which only its own deployment, update or rollback moves. Refusing shared names in the validator would also be safe, but then Keycloak and Nextcloud could not use the same PostgreSQL image.
+
+### Putting changes into use: compare with what was last applied (chosen) or Ansible handlers
+
+Handlers and "restart if changed" act only in the run that wrote the file. If that run fails first, the next one reports success while sshd, the firewall or a container still runs with the old files. `freehold-host` remembers, for each of them, which files were in use at the last successful restart or reload, and repeats it when a file has been written since. `force_handlers` would not cover a lost connection.
 
 ### Units under `/etc`, not in the account's home
 
@@ -88,11 +96,12 @@ The Proxmox lab (#2) does not exist yet, so [`lab/003-ansible-base/`](../../lab/
 
 1. Runs `base.yml` twice on the fresh `alfa1` and `site.yml` twice on the fresh `beta1`. The second runs must report `changed=0`.
 2. `tests/base.sh`: IDs, timers, health, platform rules, certificates, firewall and secrets.
-3. `tests/update.sh`: the update job with a missing backup, a normal update, an unhealthy stack, a faulty image and a rollback.
-4. `tests/change.sh`: invalid desired state, a setting containing template code, and services switched off and on.
-5. `tests/reboot.sh`: both hosts are restarted and must recover without Ansible.
+3. `tests/update.sh`: the update job with a missing backup, a normal update, an unhealthy stack, a faulty image, a rollback, and a second stack on the same image with updates paused.
+4. `tests/interrupted.sh`: runs that fail after writing files, and whether the next run completes them.
+5. `tests/change.sh`: invalid desired state, a setting containing template code, and services switched off and on.
+6. `tests/reboot.sh`: both hosts are restarted and must recover without Ansible.
 
-In addition, 26 unit tests cover the validator and the order of events in the update job, including an interrupted run.
+In addition, 32 unit tests cover the validator and the order of events in the host tool, including an interrupted update. CI runs them on every PR (#59).
 
 ## Evidence
 
@@ -262,9 +271,9 @@ Upstream documentation: [quadlet search paths](https://docs.podman.io/en/latest/
 - **Stacks with data are not updated automatically until #6 delivers `freehold-backup`.** Until then the job stops and reports it every night on hosts where a service has automatic updates. No service included here has them switched on.
 - Alerts end up in the journal and a failed unit. #7 must deliver them to someone.
 - Roles for Samba, Keycloak, Nextcloud, backup and monitoring are not created empty. The README shows where each belongs, and their own tasks build them.
-- CI runs lint on this code but not the unit tests. That needs a change to `.github/workflows/`, which requires the owner's approval.
+- Decision #5 still names `podman auto-update --rollback=false`, `AutoUpdate=registry` and the `:running` tag. It should point here, in a change the owner approves.
 - Switching the proxy off or changing its sockets briefly interrupts name resolution between containers on that host.
-- The update job and a manual `site.yml` run do not lock each other out. Avoid deploying while it runs; it starts between 03:00 and 04:00 in the host's time zone.
+- `site.yml` waits for a running update job before it restarts containers, but it may already have written new files. The next run is correct either way.
 - SSH is open to all addresses. Restricting it belongs with the VPN (#15, #16).
 - A proxy with no routed service at all leaves HTTPS requests unanswered instead of refusing them.
 - Not tested here: IPv6 and a real public certificate authority.

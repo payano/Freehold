@@ -28,13 +28,14 @@ T=/repo/lab/003-ansible-base/tests
 ./lab.sh sh "$T/base.sh" >"$OUT/04-base.txt" 2>&1 || rc=1
 # Different hosts, so these two run side by side.
 ./lab.sh sh "$T/update.sh" >"$OUT/05-update-job.txt" 2>&1 & a=$!
-./lab.sh sh "$T/change.sh" >"$OUT/06-desired-state.txt" 2>&1 & b=$!
+{ ./lab.sh sh "$T/change.sh" >"$OUT/06-desired-state.txt" 2>&1; r=$?
+  ./lab.sh sh "$T/interrupted.sh" >"$OUT/09-interrupted.txt" 2>&1 && [ "$r" = 0 ]; } & b=$!
 wait "$a" || rc=1
 wait "$b" || rc=1
 # After a reboot everything must come back by itself.
 for h in alfa1 beta1; do ./lab.sh ssh "$h" 'systemctl reboot' || true; done
 sleep 5
 ./lab.sh sh "$T/reboot.sh" >"$OUT/07-reboot.txt" 2>&1 || rc=1
-grep -hcE '^PASS' "$OUT"/0[4567]-*.txt | paste -sd+ | sed 's/^/passed: /'
-grep -HE '^FAIL' "$OUT"/0[4567]-*.txt && rc=1
+grep -hcE '^PASS' "$OUT"/0[45679]-*.txt | paste -sd+ | sed 's/^/passed: /'
+grep -HE '^FAIL' "$OUT"/0[45679]-*.txt && rc=1
 exit "$rc"

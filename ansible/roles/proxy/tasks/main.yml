@@ -42,7 +42,6 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Reload Caddy
 
 # systemd owns the listening sockets, so Caddy sees the real client address
 # (spike #4, finding 3). ConditionUser: /etc/systemd/user applies to every user.
@@ -53,7 +52,6 @@
     owner: root
     group: root
     mode: "0644"
-  register: proxy_socket
 
 - name: Socket starts at boot
   ansible.builtin.file:
@@ -61,18 +59,14 @@
     dest: /etc/systemd/user/sockets.target.wants/freehold-proxy.socket
     state: link
 
-# Not a handler: the ports must be free before the container starts below.
-- name: A changed socket unit takes effect  # noqa: no-handler
-  when: proxy_socket is changed
-  ansible.builtin.include_role:
-    name: stack
-    tasks_from: release-socket
-  vars:
-    stack_socket: "{{ service }}"
-
 - name: Proxy container
   ansible.builtin.include_role:
     name: stack
 
 - name: Load changed routes before old services are removed
-  ansible.builtin.meta: flush_handlers
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-host, activate, proxy-routes, "{{ freehold_etc }}/proxy/caddy.json", "{{ freehold_etc }}/proxy/acme-root.pem", --,
+           runuser, -u, "{{ freehold_user }}", --, env, -i, PATH=/usr/bin:/bin, "XDG_RUNTIME_DIR={{ freehold_user_env.XDG_RUNTIME_DIR }}",
+           podman, exec, proxy-caddy, caddy, reload, --config, /etc/caddy/caddy.json]
+  register: proxy_reload
+  changed_when: proxy_reload.stdout is match('changed')

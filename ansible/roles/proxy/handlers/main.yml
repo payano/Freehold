@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-- name: Reload Caddy
-  become: true
-  become_user: "{{ freehold_user }}"
-  environment: "{{ freehold_user_env }}"
-  ansible.builtin.command:
-    argv: [podman, exec, proxy-caddy, caddy, reload, --config, /etc/caddy/caddy.json]
-    chdir: /
-  changed_when: true

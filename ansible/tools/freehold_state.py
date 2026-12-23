@@ -109,9 +109,12 @@ def check_definition(where, d, problems):
         for dep in c.get("depends_on", []):
             known(dep, f"container '{name}' depends_on")
         used |= set(c.get("secrets", []))
-        for value in [c["image"], *c.get("env", {}).values()]:
+        if re.search(r"[{}]", c["image"].replace("{version}", "")):
+            problems.add(where, f"container '{name}': only {{version}} can be used in 'image'")
+        allowed = {"version", "domain", "fqdn"} | {f"setting.{key}" for key in d["settings"]}
+        for value in c.get("env", {}).values():
             for token in TOKEN_RE.findall(value):
-                if token not in ("version", "domain", "fqdn") and token.removeprefix("setting.") not in d["settings"]:
+                if token not in allowed:
                     problems.add(where, f"container '{name}' uses unknown token '{{{token}}}'")
     for slot in sorted(declared ^ used):
         problems.add(where, f"secret '{slot}' must be both declared and used by a container")
@@ -184,9 +187,7 @@ def resolve_containers(d, want, version, settings, domain, where, problems):
                 problems.add(where, f"{k} would contain a line break or control character")
         out.append({
             "name": name, "key": key,
-            "image": f"localhost/rollback/{name}:previous" if key in rollback
-                     else c["image"].replace("{version}", version),
-            "published_image": c["image"].replace("{version}", version), "rolled_back": key in rollback,
+            "image": c["image"].replace("{version}", version), "rolled_back": key in rollback,
             "command": c.get("command", []), "env": env,
             "secrets": [{"name": f"{d['name']}-{s}", "target": s} for s in c.get("secrets", [])],
             "volumes": [{"name": f"{d['name']}-{v}", "path": p} for v, p in c.get("volumes", {}).items()],
@@ -255,6 +256,7 @@ def resolve(services, state, names, customer, hosts, problems):
                 continue
             containers, fqdn = resolve_containers(d, want, version, settings, state["domain"], where, problems)
             entry.update(version=version, containers=containers, socket_activated=d.get("socket_activated", False),
+                         health_timeout=d.get("health_timeout", 60),
                          auto_update=d["auto_update"] and want.get("auto_update", True) and not want.get("rollback"),
                          secrets={f"{name}-{slot}": ref for slot, ref in given.items()})
             if "route" in d:

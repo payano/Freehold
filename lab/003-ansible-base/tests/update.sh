@@ -10,6 +10,8 @@ job() { on alfa1 'systemctl start freehold-update.service'; local rc=$?; on alfa
 sql() { svc alfa1 "podman exec pgdemo-db psql -U postgres -Atc \"$1\""; }
 version() { [ "$(sql 'show server_version')" = "$1" ]; }
 previous() { [ "$(svc alfa1 podman run --rm --network none --entrypoint postgres localhost/rollback/pgdemo-db:previous --version)" = "postgres (PostgreSQL) $1" ]; }
+two() { [ "$(svc alfa1 podman exec pgtwo-db postgres --version)" = "postgres (PostgreSQL) $1" ]; }
+worker() { [ "$(svc alfa1 podman exec pgdemo-worker postgres --version)" = "postgres (PostgreSQL) $1" ]; }
 kept() { [ "$(sql 'select v from t')" = kept ]; }
 status() { on alfa1 "python3 -c 'import json; print(json.load(open(\"/var/lib/freehold/update-status.json\"))[\"services\"][\"$1\"][\"result\"])'"; }
 is() { [ "$(status "$1")" = "$2" ]; }
@@ -27,6 +29,11 @@ B
 expect ok "backup works, so the update runs" job
 expect ok "17.6 runs" version 17.6
 expect ok "17.5 is kept as :previous" previous 17.5
+expect ok "the worker on the same image moved too" worker 17.6
+echo "# pgtwo uses the same image name, with updates paused"
+expect ok "pgtwo still runs 17.5" two 17.5
+expect ok "restart pgtwo" svc alfa1 systemctl --user restart pgtwo-db.service
+expect ok "still 17.5" wait_for two 17.5
 expect ok "the backup was taken" on alfa1 'grep -c kept /root/pgdemo.sql'
 expect ok "next daily run, nothing new" job
 expect ok "17.5 is still :previous" previous 17.5
@@ -44,10 +51,12 @@ expect fail "next daily run skips it" job
 expect ok "pgdemo was skipped" is pgdemo skipped
 expect ok "the last good image is still :previous" previous 17.6
 echo "# roll back through the desired state"
-sed -i '/^  pgdemo:/a\    rollback: [db]' "$S"
+sed -i '/^  pgdemo:/a\    rollback: [db, worker]' "$S"
 expect ok "apply" play site.yml --limit customer_alfa
 expect ok "17.6 runs again" wait_for version 17.6
 expect ok "the data survived" kept
+expect ok "restart pgtwo" svc alfa1 systemctl --user restart pgtwo-db.service
+expect ok "pgtwo is untouched by the rollback" wait_for two 17.5
 expect ok "daily run while rolled back" job
 expect ok "still 17.6" version 17.6
 expect ok "second run changes nothing" unchanged site.yml --limit customer_alfa

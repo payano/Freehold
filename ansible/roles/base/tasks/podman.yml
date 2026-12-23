@@ -8,13 +8,12 @@
     state: link
     force: true
   loop: [/etc/systemd/system, /etc/systemd/user]
-  register: base_podman_timer
 
 - name: Stop the system timer if the package started it
   ansible.builtin.systemd_service:
     name: podman-auto-update.timer
     state: stopped
-    daemon_reload: "{{ base_podman_timer is changed }}"
+    daemon_reload: true
 
 # Rootless units wait up to 90 s for this target if nothing pulls it in (spike #4, finding 7).
 - name: Reach network-online.target at boot
@@ -27,19 +26,6 @@
   ansible.builtin.systemd_service:
     name: network-online.target
     state: started
-
-- name: Directories for definitions and units
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  loop:
-    - "{{ freehold_etc }}"
-    - "{{ freehold_etc }}/services"
-    - "{{ freehold_etc }}/env"
-    - "{{ freehold_quadlet_dir }}"
 
 - name: Keep the service account's user manager running without a login
   ansible.builtin.command: loginctl enable-linger {{ freehold_user }}

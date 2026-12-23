@@ -13,10 +13,9 @@ After=freehold-{{ service.name }}.socket
 
 [Container]
 ContainerName={{ item.name }}
-Image={{ item.image }}
-{% if item.rolled_back %}
+# {{ item.image }}, under a name that belongs to this container only (freehold-host)
+Image=localhost/freehold/{{ item.name }}:current
 Pull=never
-{% endif %}
 {% if item.on_proxy_network %}
 Network=proxy.network
 {% endif %}

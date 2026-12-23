@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Directories for definitions and units
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ freehold_etc }}"
+    - "{{ freehold_etc }}/services"
+    - "{{ freehold_etc }}/env"
+    - "{{ freehold_quadlet_dir }}"
+
+- name: Host tool
+  ansible.builtin.copy:
+    src: freehold-host
+    dest: /usr/local/sbin/freehold-host
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Host tool configuration
+  ansible.builtin.copy:
+    content: "{{ {'user': freehold_user, 'uid': freehold_uid, 'backup_command': freehold_backup_command} | to_nice_json }}\n"
+    dest: "{{ freehold_etc }}/host.json"
+    owner: root
+    group: root
+    mode: "0644"

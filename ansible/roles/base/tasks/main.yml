@@ -17,17 +17,18 @@
     update_cache: true
     cache_valid_time: 3600
 
+# Directories and the tool first: the later parts use it to put their files into use.
+- name: Host tool
+  ansible.builtin.import_tasks: tool.yml
+
 - name: Host
   ansible.builtin.import_tasks: host.yml
 
 - name: Container platform
   ansible.builtin.import_tasks: podman.yml
 
-- name: Host tool and update job
+- name: Update job
   ansible.builtin.import_tasks: update.yml
-
-- name: Apply changed configuration now
-  ansible.builtin.meta: flush_handlers
 
 - name: Native components are healthy
   ansible.builtin.command:

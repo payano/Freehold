@@ -39,6 +39,11 @@ cat >>"$I/customers/alfa/state.yml" <<Y
     enabled: true
     hosts: [alfa1]
     secrets: {db-password: pgdemo-database}
+  pgtwo:
+    enabled: true
+    hosts: [alfa1]
+    auto_update: false
+    secrets: {db-password: pgdemo-database}
 Y
 cat >>"$I/customers/beta/state.yml" <<Y
   node-exporter:

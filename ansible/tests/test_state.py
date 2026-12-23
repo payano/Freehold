@@ -73,6 +73,13 @@ class StateTest(unittest.TestCase):
                 del self.d[field]
                 self.refused(f"'{field}' is a required property")
 
+    def test_tokens_that_cannot_be_resolved(self):
+        self.d["containers"]["web"]["env"]["TEXT"] = "{text}"
+        self.refused("unknown token '{text}'")
+        self.setUp()
+        self.d["containers"]["web"]["image"] = "docker.io/example/web:{fqdn}"
+        self.refused("only {version} can be used in 'image'")
+
     def test_every_volume_needs_a_backup(self):
         self.d["backup"] = {"stateless": True}
         self.refused("volume 'db' is not covered by 'backup'")
@@ -90,8 +97,9 @@ class StateTest(unittest.TestCase):
         self.s["services"]["app"]["rollback"] = ["db"]
         app = self.app()
         self.assertFalse(app["auto_update"])
+        self.assertEqual([c["rolled_back"] for c in app["containers"]], [False, True])
         self.assertEqual([c["image"] for c in app["containers"]],
-                         ["docker.io/example/web:1", "localhost/rollback/app-db:previous"])
+                         ["docker.io/example/web:1", "docker.io/example/db:9"])
 
     def test_version_must_be_reviewed(self):
         self.s["services"]["app"]["version"] = "3"
