@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Domain controller tool. Installed by Ansible, run as root.
 #
-#   freehold-dc backup DIR         write a complete backup to the empty or new directory DIR
+#   freehold-dc backup DIR         write a complete backup to the empty or new directory DIR; exit 4 if it is
+#                                  complete but the live database has errors
 #   freehold-dc restore DIR        put a backup back on a host without a domain, as the same DC
 #   freehold-dc health             does the DC answer? One line per problem, exit 1 if any
 #   freehold-dc check              renew the certificate when needed, then health; alerts go to the journal
@@ -39,16 +40,16 @@ clear_unfinished() {
 }
 
 new() {
-  local pass
+  local pass out
   IFS= read -r pass || [ -n "$pass" ] || die "no password on stdin"
   clear_unfinished
   # Without --adminpass Samba sets a random password; the real one follows on stdin.
-  samba-tool domain provision --realm="${1^^}" --domain="$2" --server-role=dc --dns-backend=SAMBA_INTERNAL >/dev/null 2>&1 \
-    || die "samba-tool domain provision failed"
+  out=$(samba-tool domain provision --realm="${1^^}" --domain="$2" --server-role=dc --dns-backend=SAMBA_INTERNAL 2>&1) \
+    || die "samba-tool domain provision failed: $(grep -vi password <<<"$out" | tail -3)"
   # Provisioning copies the host's old resolver into smb.conf; the role sets the real forwarders.
   sed -i '/^[[:space:]]*dns forwarder/d' "$ETC/smb.conf"
-  printf '%s\n%s\n' "$pass" "$pass" | setsid samba-tool user setpassword Administrator >/dev/null 2>&1 \
-    || die "Samba refused Administrator's password (7 characters or more, of three kinds)"
+  out=$(printf '%s\n%s\n' "$pass" "$pass" | setsid samba-tool user setpassword Administrator 2>&1) \
+    || die "Samba refused Administrator's password: $(grep ERROR <<<"$out" | tail -1)"
   rm "$BUSY"
 }
 
@@ -86,7 +87,7 @@ backup() {
   has_domain || die "no domain on this host"
   n=$(dcs) || die "cannot count the domain controllers"
   mkdir -p "$dir"; [ -z "$(ls -A "$dir")" ] || die "$dir is not empty"
-  samba-tool dbcheck --cross-ncs >"$dir/dbcheck.txt" 2>&1 || { echo "freehold-dc: dbcheck found errors, see $dir/dbcheck.txt" >&2; rc=1; }
+  samba-tool dbcheck --cross-ncs >"$dir/dbcheck.txt" 2>&1 || rc=4
   samba-tool domain backup offline --targetdir="$dir" >"$dir/log" 2>&1 || { tail -3 "$dir/log" >&2; die "samba-tool domain backup failed"; }
   rm "$dir/log"
   # Samba's databases change together, so they are copied while nothing writes to them.
@@ -97,6 +98,7 @@ backup() {
   wait_up
   { echo "host=$(hostname -s)"; echo "realm=$(conf realm)"; echo "dcs=$n"; echo "samba=$(samba -V)"; echo "date=$(date -u +%FT%TZ)"; } >"$dir/info"
   (cd "$dir" && sha256sum -- info files.tar samba-backup-*.tar.bz2 >SHA256SUMS)
+  [ "$rc" = 0 ] || echo "freehold-dc: the backup is complete and can be restored, but dbcheck finds errors in the live database: $dir/dbcheck.txt" >&2
   return "$rc"
 }
 
@@ -111,8 +113,12 @@ restore() {
   clear_unfinished
   rm "$ETC/smb.conf" 2>/dev/null || true
   tar "${XATTR[@]}" -C / -xf "$dir/files.tar"
-  samba-tool dbcheck --cross-ncs >/dev/null || die "dbcheck finds errors in the restored database"
   rm -f "$BUSY"
+  [ "$(samba -V)" = "$(get samba)" ] || echo "WARNING: the backup is from '$(get samba)', this host runs '$(samba -V)'"
+  # Never a reason to stop: the checksums hold, so the errors were in the domain when it
+  # was backed up, and a domain with a small error is better than none.
+  samba-tool dbcheck --cross-ncs >/dev/null 2>&1 \
+    || echo "WARNING: dbcheck finds errors that were already in the backup. Look with 'samba-tool dbcheck --cross-ncs', repair with '--fix --yes'"
 }
 
 health() {
@@ -144,5 +150,5 @@ case ${1:-} in
   new) [ $# = 3 ] || die "usage: new REALM NAME"; new "$2" "$3" ;;
   backup|restore) [ $# = 2 ] || die "usage: $1 DIR"; "$1" "$2" ;;
   tls|restart|health|check) "$1" ;;
-  *) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

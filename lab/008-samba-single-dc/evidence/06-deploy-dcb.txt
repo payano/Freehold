@@ -1,8 +1,8 @@
 Task failed: Action failed: dcb has no domain. For a new customer: -e samba_ad_new_domain=true. To restore a lost domain controller: -e samba_ad_restore_from=BACKUP_DIRECTORY
 fatal: [dcb]: FAILED$REDACTED$ => {"assertion": "samba_ad_domain.rc == 0 or ((samba_ad_new_domain | bool) $REDACTED$= (samba_ad_restore_from | length > 0))", "changed": false, "evaluated_to": false, "msg": "dcb has no domain. For a new cust
-dcb                        : ok=38   changed=21   unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
-  site.yml beta: 161 s
+dcb                        : ok=37   changed=21   unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+  site.yml beta: 156 s
 dcb                        : ok=62   changed=17   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
-  site.yml beta -e samba_ad_new_domain=true: 90 s
-dcb                        : ok=59   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
-  site.yml beta: 66 s
+  site.yml beta -e samba_ad_new_domain=true: 89 s
+dcb                        : ok=58   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+  site.yml beta: 65 s

@@ -28,6 +28,11 @@ TOKEN_RE = re.compile(r"\{([a-z0-9_.]+)\}")
 SECRET_NAME_RE = re.compile(r"(password|passwd|secret|token|credential|private_key|api_key)")
 
 
+# Where a port with 'from' may be opened to: private and VPN ranges of any size, public
+# networks only as large as one organisation can own (/16, or /32 for IPv6).
+PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")]
+
+
 class UniqueKeyLoader(yaml.SafeLoader):
     """Plain YAML would silently keep the last of two identical keys."""
 
@@ -178,6 +183,12 @@ def as_text(value):
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
+def too_wide(net):
+    if any(net.version == p.version and net.subnet_of(p) for p in PRIVATE):
+        return False
+    return net.prefixlen < (16 if net.version == 4 else 32)
+
+
 def open_ports(d, settings, where, problems):
     """The definition's ports, with 'from' replaced by the networks in that setting."""
     out = []
@@ -190,6 +201,9 @@ def open_ports(d, settings, where, problems):
                     net = ipaddress.ip_network(text.strip())
                 except ValueError as err:
                     problems.add(where, f"setting '{key}': {err}")
+                    break
+                if too_wide(net):
+                    problems.add(where, f"setting '{key}': {net} is too much of the internet")
                     break
                 p["sources"].append({"family": "ip" if net.version == 4 else "ip6", "net": str(net)})
         out.append(p)

@@ -1,0 +1,31 @@
+# AD open to the internet
+    setting 'client_networks': 0.0.0.0/0 is too much of the internet
+PASS refused: client_networks 0.0.0.0/0
+    2
+PASS the firewall is unchanged (expected: ok)
+# a backup of a database with an error
+Modified 1 records successfully
+    healthy
+PASS the DC works, nothing shows the error (expected: ok)
+    freehold-dc: the backup is complete and can be restored, but dbcheck finds errors in the live database: /root/flawed/dbcheck.txt
+PASS refused: a clean result, because dbcheck finds the error
+# an empty host again
+    freehold-dc: the backup is damaged or incomplete
+PASS refused: a damaged backup, through the playbook
+    ls: cannot access '/var/lib/freehold/dc-restore': No such file or directory
+PASS no copy of the backup is left on the host (expected: fail)
+    freehold-dc: Samba refused Administrator's password: ERROR: Failed to set password for user 'Administrator': (19, '0000052D: Constraint violation - check_password_restrictions: the password is too sho
+PASS refused: a weak password, and the reason is shown
+# restore the backup that has an error in it
+    [DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converte
+            "WARNING: dbcheck finds errors that were already in the backup. Look with 'samba-tool dbcheck --cross-ncs', repair with '--fix --yes'"
+    dcb                        : ok=63   changed=11   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+PASS the restore finishes (expected: ok)
+    1
+PASS and warns about the error (expected: ok)
+    ls: cannot access '/var/lib/freehold/dc-restore': No such file or directory
+PASS no copy of the backup is left on the host (expected: fail)
+    Checked 3786 objects (0 errors)
+PASS the command in the manual repairs it (expected: ok)
+    == ad.beta.lab.test: 0 failed
+PASS all protocol checks (expected: ok)

@@ -5,7 +5,7 @@ PASS anna logs in (her password is now cached) (expected: ok)
     Password: pamtester: Authentication failure
 PASS a wrong password is refused (expected: fail)
 Password for anna@AD.ALFA.LAB.TEST: 
-Warning: Your password will expire in 41 days on Wed Feb  3 18:03:53 2027
+Warning: Your password will expire in 41 days on Wed Feb  3 19:01:59 2027
 host/client.ad.alfa.lab.test@AD.ALFA.LAB.TEST: kvno = 2
     logged in as anna
 PASS single sign-on to a service with a ticket (expected: ok)
@@ -24,7 +24,7 @@ PASS and again, now that SSSD knows it is offline (expected: ok)
 PASS a wrong password is still refused (expected: fail)
     Password: pamtester: Authentication failure
 PASS bo, who never logged in here, cannot log in (expected: fail)
-    uid=468202153(anna) gid=468200513(domain users) groups=468200513(domain users)
+    uid=49602153(anna) gid=49600513(domain users) groups=49600513(domain users)
 PASS anna's groups are known (expected: ok)
     logged in as anna
 PASS a service ticket she already has still works (expected: ok)
@@ -39,6 +39,6 @@ PASS AD names the router has asked for lately (it caches them for 15 minutes) (e
 PASS other AD names (expected: fail)
 PASS internet names, when clients use the domain controller as their DNS server (expected: fail)
 # the domain controller is back
-    from power on until it answers everything: 16.5 s
+    from power on until it answers everything: 15.3 s
 PASS bo, who never logged in here, can log in (expected: ok)
-    after another 91.2 s
+    after another 125.5 s

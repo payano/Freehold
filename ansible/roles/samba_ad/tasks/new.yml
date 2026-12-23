@@ -13,4 +13,13 @@
   ansible.builtin.command:
     argv: [/usr/local/sbin/freehold-dc, new, "{{ service.settings.realm }}", "{{ service.settings.workgroup }}"]
     stdin: "{{ samba_ad_password }}"
+  register: samba_ad_created
   changed_when: true
+  failed_when: false
+
+# Apart from the task above, which must stay hidden. The tool never prints the password.
+- name: The domain was created
+  ansible.builtin.assert:
+    that: samba_ad_created.rc == 0
+    fail_msg: "{{ samba_ad_created.stderr | default('freehold-dc could not run', true) }}"
+    quiet: true

@@ -22,7 +22,7 @@ refused() {
   if [ "$rc" != 0 ] && grep -qF -- "$text" <<<"$out"; then echo "PASS refused: $name"; else echo "FAIL not refused as it should be: $name"; failed=1; fi
 }
 wait_for() { for _ in $(seq 90); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-# The 24 protocol checks of lab 009, from the client. In a mount namespace of its own,
+# The 23 protocol checks of lab 009, from the client. In a mount namespace of its own,
 # so that it does not change the client's DNS and two can run at once.
 protocols() { # dc1|dcb
   local a; case $1 in dc1) a="10.80.0.11 ad.alfa.lab.test ALFA" ;; dcb) a="10.80.0.12 ad.beta.lab.test BETA" ;; esac

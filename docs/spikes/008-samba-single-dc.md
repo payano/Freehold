@@ -50,8 +50,8 @@ Each customer gets one domain controller (DC), so there is no second one to take
 
 ### Backup: a snapshot of the whole VM
 
-- Pro: the fastest way back: about 16 seconds, including the operating system (Evidence, block 5). Consistent even while users are being created, when the guest agent freezes the file systems.
-- Con: depends on the virtualisation platform being there. It lies on the same system as the VM unless copied, and about 1.8 GB instead of 0.15 GB per copy.
+- Pro: the fastest way back: about 15 seconds, including the operating system (Evidence, block 5). Consistent even while users are being created, when the guest agent freezes the file systems.
+- Con: depends on the virtualisation platform being there. It lies on the same system as the VM unless copied, and about 1.7 GB instead of 0.15 GB per copy.
 - Con: brings back everything, including a broken operating system or an intruder.
 - Use it before upgrades and as an extra copy, not as the only backup.
 
@@ -63,7 +63,7 @@ Each customer gets one domain controller (DC), so there is no second one to take
 
 ## Setup
 
-Everything is in [`lab/008-samba-single-dc/`](../../lab/008-samba-single-dc/). `run.sh` builds the lab from nothing, runs every test and writes the evidence. It takes about 13 minutes and needs Docker and `/dev/kvm`.
+Everything is in [`lab/008-samba-single-dc/`](../../lab/008-samba-single-dc/). `run.sh` builds the lab from nothing, runs every test and writes the evidence. It takes about 19 minutes and needs Docker and `/dev/kvm`.
 
 | VM | Address | Role |
 |---|---|---|
@@ -87,14 +87,14 @@ What the role adds to spike #9's playbook:
 
 ## Findings
 
-1. **Ansible creates the domain with no manual steps.** `site.yml` took 181 s from an empty Debian VM to a working DC, and a second run changed nothing. All 23 protocol checks passed. On a host without a domain, and without a choice between creating and restoring, the playbook stops and says what to do (block 1).
-2. **Both DNS servers do what a domain needs.** Lookups, SRV records, signed dynamic updates and all protocol checks work with both, and both refuse unsigned updates and zone transfers. The internal server lacks DNSSEC validation and correct answers for internet names that do not exist. Both are fast: a median of 0.34 ms and 0.58 ms for a domain name. The internal server has no cache; repeated internet names were quick because the router caches them (block 2).
+1. **Ansible creates the domain with no manual steps.** `site.yml` took 169 s from an empty Debian VM to a working DC, and a second run changed nothing. All 23 protocol checks passed. On a host without a domain, and without a choice between creating and restoring, the playbook stops and says what to do (block 1).
+2. **Both DNS servers do what a domain needs.** Lookups, SRV records, signed dynamic updates and all protocol checks work with both, and both refuse unsigned updates and zone transfers. The internal server lacks DNSSEC validation and correct answers for internet names that do not exist. Both are fast: a median of 0.30 ms and 0.63 ms for a domain name. For a name with a bad DNSSEC signature the internal server timed out in this run and answered `NOERROR` in an earlier one; BIND answered `SERVFAIL` both times. The internal server has no cache; repeated internet names were quick because the router caches them (block 2).
 3. **BIND adds a way to lose the domain.** When only `named` stopped, every protocol check failed. The back end can be changed in both directions on a live DC, so choosing the internal server now closes no door (block 2).
-4. **One command makes both backup copies.** Samba was away for 1.0 s. The whole command took 38 s, nearly all of it a database check and `samba-tool`'s compression while the DC was running (block 4).
-5. **A lost DC was back in 3 min 18 s, and checked from a client 8 s later.** That is from starting an empty VM: 16 s to boot, the rest for the playbook, which installs the whole base and then the backup. SID, users, groups, policies, SYSVOL content, permissions and CA were identical to before (block 4).
+4. **One command makes both backup copies.** Samba was away for 0.9 s. The whole command took 35 s, nearly all of it a database check and `samba-tool`'s compression while the DC was running (block 4).
+5. **A lost DC was back in 3 min 16 s, and checked from a client 8 s later.** That is from starting an empty VM: 15 s to boot, the rest for the playbook, which installs the whole base and then the backup. SID, users, groups, policies, SYSVOL content, permissions and CA were identical to before (block 4).
    - A user created after the backup was gone, as expected.
    - A computer that had changed its machine password after the backup was **no longer trusted**. Its users could still log in with cached passwords, and joining again repaired it.
-6. **A snapshot of the running VM is a valid backup.** It was taken while users were being created. File systems were frozen for 0.15 s. After going back, the DC answered within 16 s with a clean database (block 5). In the first seconds the time server had not yet synchronised (stratum 0).
+6. **A snapshot of the running VM is a valid backup.** It was taken while users were being created. File systems were frozen for 0.13 s. After going back, the DC answered within 15 s with a clean database (block 5). In the first seconds the time server had not yet synchronised (stratum 0).
 7. **When the DC is down, users who have logged in before can keep working** (block 3, Linux client with SSSD):
 
    | Works | Does not work |
@@ -105,36 +105,39 @@ What the role adds to spike #9's playbook:
    | The internet, **if** clients ask the router for names | The internet, if clients use the DC as their DNS server |
    | AD names the router has cached (up to 15 minutes) | Other AD names |
 
-   After a power cut the DC answered everything 17 s after it was switched on. The client took another 91 s before a user new to it could log in, because SSSD waits between its attempts to reach a DC. In earlier runs it was about 1 s.
+   After a power cut the DC answered everything 15 s after it was switched on. The client took another 126 s before a user new to it could log in, because SSSD waits between its attempts to reach a DC. In earlier runs it was between 1 s and 91 s.
 8. **The tool refuses what would do damage:** a changed or incomplete backup, another host's backup, a backup from a domain with two DCs, and creating or restoring over an existing domain. A creation that was killed halfway is not taken for a domain, and the next run completes it (block 6).
 9. **Problems are noticed.** With Samba stopped, the hourly check fails and writes alerts to the journal. Samba comes back by itself after a crash. A certificate with 20 days left was reported and then renewed from the same CA (block 6).
-10. **The functional level can be raised to 2016** after setting `ad dc functional level` and running `functionalprep`. Without the setting, Samba refuses. All checks passed afterwards (block 7).
+10. **A backup of a domain with an error in its database can be restored.** The backup finishes with its own exit code (4) and says so, the restore finishes with a warning, and one command repairs the error. Afterwards all protocol checks passed (block 8).
+11. **A playbook run that fails is safe and says why.** A damaged backup and a refused administrator password both stop with the reason shown, and no copy of the backup, which holds every password hash, stays on the host. Opening AD to the internet is refused before the host is contacted, so the firewall never changes (block 8).
+12. **The functional level can be raised to 2016** after setting `ad dc functional level` and running `functionalprep`. Without the setting, Samba refuses. All checks passed afterwards (block 7).
 
 Mistakes found on the way, now fixed and covered by the tests:
 
 - Provisioning writes the host's old resolver into `smb.conf` as DNS forwarder, after the role's own setting, so the DC forwarded to a server that was switched off.
 - The first backup recorded 0 DCs because of a wrong query, and the restore refused it. The backup now fails at once if it cannot count the DCs.
 - The first refusal tests passed because the tool crashed, not because it refused. They now require the right message.
+- The independent review found four more. A backup with database errors could be made but not restored. `client_networks: 0.0.0.0/0` opened the firewall before the role refused it. A failed restore left the backup on the host. The reason for a failed domain creation was hidden.
 
 ## Evidence
 
-All blocks are from one run of `run.sh` on an empty lab: 64 checks passed, none failed. Some lines are left out or shortened; the complete output is in the linked files. "expected: fail" means that the command had to fail for the check to pass.
+All blocks are from one run of `run.sh` on an empty lab: 76 checks passed, none failed. Some lines are left out or shortened; the complete output is in the linked files. "expected: fail" means that the command had to fail for the check to pass.
 
 **1. Creating the domain** ([01-deploy-dc1.txt](../../lab/008-samba-single-dc/evidence/01-deploy-dc1.txt), [06-deploy-dcb.txt](../../lab/008-samba-single-dc/evidence/06-deploy-dcb.txt), [03-protocols.txt](../../lab/008-samba-single-dc/evidence/03-protocols.txt))
 
 ```text
 dc1                        : ok=62   changed=38   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0
-  site.yml alfa -e samba_ad_new_domain=true: 181 s
-dc1                        : ok=59   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
-  site.yml alfa: 69 s
+  site.yml alfa -e samba_ad_new_domain=true: 169 s
+dc1                        : ok=58   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+  site.yml alfa: 68 s
 
 (dcb, without saying what to do on a host that has no domain)
 Task failed: Action failed: dcb has no domain. For a new customer: -e samba_ad_new_domain=true. To restore a lost domain controller: -e samba_ad_restore_from=BACKUP_DIRECTORY
 
   ok    LDAPS (636)                        u:ALFA\Administrator
   ok    RPC endpoint mapper (135)          61001=drsuapi 61001=lsarpc 61002=samr 61002=netlogon
-  ok    Create a GPO (writes SYSVOL)       GPO 'lab-14446' created as {300C190B-4E44-4DCE-A120-472F1D952026}
-  ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 3
+  ok    Create a GPO (writes SYSVOL)       GPO 'lab-5640' created as {814B77D9-EFFF-4E46-9C02-9322CF55E556}
+  ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 2
 == ad.alfa.lab.test: 0 failed
 ```
 
@@ -148,14 +151,14 @@ a name that does not exist, in the domain     NXDOMAIN                          
 a name that does not exist, on the internet   NOERROR                             NXDOMAIN
 the same, asked directly at the forwarder     NXDOMAIN                            NXDOMAIN
 a large answer over TCP                       status: NOERROR, 4 records          status: NOERROR, 5 records
-a bad DNSSEC signature (dnssec-failed.org)    NOERROR                             SERVFAIL
-lookup of a domain name, 1000 times           median 0.34 ms, slowest 0.9 ms      median 0.58 ms, slowest 1.1 ms
-the same internet name, 200 times             median 0.30 ms, slowest 1.0 ms      median 1.79 ms, slowest 2.9 ms
+a bad DNSSEC signature (dnssec-failed.org)    timed out                           SERVFAIL
+lookup of a domain name, 1000 times           median 0.30 ms, slowest 1.6 ms      median 0.63 ms, slowest 1.2 ms
+the same internet name, 200 times             median 0.21 ms, slowest 1.0 ms      median 1.67 ms, slowest 2.4 ms
 unsigned dynamic update                       update failed: REFUSED              update failed: REFUSED
 signed dynamic update (Kerberos)              10.80.0.99                          10.80.0.99
 zone transfer to anyone                       Transfer failed                     Transfer failed
 DNS away while Samba restarts                 0.9 s                               0.8 s
-memory of the DNS server                      3 MB                                71 MB
+memory of the DNS server                      3 MB                                65 MB
 listening on port 53                          dns[master]                         named
 
 PASS all protocol checks with BIND (expected: ok)
@@ -183,25 +186,25 @@ PASS AD names the router has asked for lately (it caches them for 15 minutes) (e
 PASS other AD names (expected: fail)
 PASS internet names, when clients use the domain controller as their DNS server (expected: fail)
 # the domain controller is back
-    from power on until it answers everything: 16.5 s
+    from power on until it answers everything: 15.3 s
 PASS bo, who never logged in here, can log in (expected: ok)
-    after another 91.2 s
+    after another 125.5 s
 ```
 
 **4. Backup and full restore** ([05-restore.txt](../../lab/008-samba-single-dc/evidence/05-restore.txt))
 
 ```text
 # backup
-    objectSid: S-1-5-21-3983804891-2165409884-4178343436 users=1006 groups=88 gpos=3 sysvol=0a449d01a7d46616 ca=47:63:7F:EF:A9:29:
+    objectSid: S-1-5-21-1639536211-275267883-94685336 users=1006 groups=88 gpos=3 sysvol=a97fe846bdf3e7f8 ca=6A:24:17:32:8A:3C:B1:
 PASS freehold-dc backup (expected: ok)
-    took 38.4 s
-    Samba was away for 1.0 s
-host=dc1 realm=AD.ALFA.LAB.TEST dcs=1 samba=Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3 date=2026-12-23T18:08:40Z
+    took 35.1 s
+    Samba was away for 0.9 s
+host=dc1 realm=AD.ALFA.LAB.TEST dcs=1 samba=Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3 date=2026-12-23T19:06:59Z
     261 SHA256SUMS
     54 dbcheck.txt
-    106577920 files.tar
+    106598400 files.tar
     116 info
-    47056259 samba-backup-2026-12-23T18-08-16.600676.tar.bz2
+    47061220 samba-backup-2026-12-23T19-06-38.186941.tar.bz2
 # changes after the backup, which a restore cannot bring back
     Sucessfully validated join to domain ad.alfa.lab.test
 PASS the client is trusted (expected: ok)
@@ -210,19 +213,19 @@ PASS the client changes its machine password, as Windows does every 30 days (exp
 machine password version 3
 User 'late' added successfully
 # disaster: the VM and its disk are gone
-        16 s  empty Debian VM answers on SSH
-    dc1                        : ok=63   changed=37   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0
+        15 s  empty Debian VM answers on SSH
+    dc1                        : ok=62   changed=37   unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
 PASS site.yml with the backup (expected: ok)
-       198 s  playbook finished, the DC's own health check passes
+       196 s  playbook finished, the DC's own health check passes
     ok
 PASS SYSVOL permissions are intact (expected: ok)
       ok    Password change (kpasswd 464)      Password changed.
       ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 2
     == ad.alfa.lab.test: 0 failed
 PASS all protocol checks from the client (expected: ok)
-    took 7.7 s
+    took 8.1 s
 # the same domain?
-    objectSid: S-1-5-21-3983804891-2165409884-4178343436 users=1006 groups=88 gpos=3 sysvol=0a449d01a7d46616 ca=47:63:7F:EF:A9:29:
+    objectSid: S-1-5-21-1639536211-275267883-94685336 users=1006 groups=88 gpos=3 sysvol=a97fe846bdf3e7f8 ca=6A:24:17:32:8A:3C:B1:
 PASS same objectSid (expected: ok)
 PASS same users (expected: ok)
 PASS same groups (expected: ok)
@@ -231,10 +234,10 @@ PASS same sysvol (expected: ok)
 PASS same ca (expected: ok)
     ERROR: Failed to get password for user 'late': Unable to find user "late"
 PASS the user made after the backup is gone (expected: fail)
-    Checked 4851 objects (0 errors)
+    Checked 4852 objects (0 errors)
 PASS dbcheck (expected: ok)
     Password for anna@AD.ALFA.LAB.TEST:
-    Warning: Your password will expire in 41 days on Wed Feb  3 18:03:53 2027
+    Warning: Your password will expire in 41 days on Wed Feb  3 19:01:59 2027
 PASS a user logs in, checked by the DC (expected: ok)
 # the computer that changed its password after the backup
     kinit: Preauthentication failed while getting initial credentials
@@ -249,16 +252,16 @@ PASS a user who never logged in here can log in, so the client is online again (
 **5. VM snapshot while users are created** ([08-vm-snapshot.txt](../../lab/008-samba-single-dc/evidence/08-vm-snapshot.txt))
 
 ```text
-users written so far: 59
-    file systems frozen: 1, for 0.15 s
+users written so far: 62
+    file systems frozen: 1, for 0.13 s
     backup finished after 5 s
 PASS snapshot backup while users are written (expected: ok)
-    1.8 GB
+    1.7 GB
 PASS the DC answers again (expected: ok)
-    16.2 s after the restore began
-    60
+    14.6 s after the restore began
+    64
 PASS users in the restored database (expected: ok)
-    Checked 3861 objects (0 errors)
+    Checked 3865 objects (0 errors)
 PASS dbcheck (expected: ok)
 PASS all protocol checks (expected: ok)
 ```
@@ -284,7 +287,7 @@ PASS the live domain is untouched (expected: ok)
 PASS refused: health, with Samba stopped
     See "systemctl status freehold-dc-check.service" and "journalctl -xeu freehold-dc-check.service" for details.
 PASS the hourly check fails (expected: fail)
-    Dec 23 18:08:04 dcb freehold-dc[1419]: ALERT samba-ad: LDAPS certificate is missing, wrong or expires within 30 days
+    Dec 23 19:06:10 dcb freehold-dc[1446]: ALERT samba-ad: LDAPS certificate is missing, wrong or expires within 30 days
 PASS and leaves alerts in the journal (expected: ok)
     healthy again
 PASS a crash is repaired by systemd (expected: ok)
@@ -298,7 +301,7 @@ PASS refused: a backup of a domain with two domain controllers, on an empty host
 PASS killed after 4 seconds (expected: fail)
 PASS the half-made domain does not count (expected: fail)
 PASS the next run completes it (expected: ok)
-    12/23/26 18:10:35  12/24/26 04:10:35  krbtgt/AD.BETA.LAB.TEST@AD.BETA.LAB.TEST
+    12/23/26 19:08:07  12/24/26 05:08:07  krbtgt/AD.BETA.LAB.TEST@AD.BETA.LAB.TEST
 PASS with the right password for Administrator (expected: ok)
 ```
 
@@ -317,8 +320,44 @@ All changes applied successfully!
 after:
   Domain: (Windows) 2016
   Lowest: (Windows) 2016
-Checked 3866 objects (0 errors)
+Checked 3870 objects (0 errors)
 == ad.beta.lab.test: 0 failed
+```
+
+**8. Runs that fail, and a backup with database errors** ([11-failures.txt](../../lab/008-samba-single-dc/evidence/11-failures.txt))
+
+```text
+# AD open to the internet
+    setting 'client_networks': 0.0.0.0/0 is too much of the internet
+PASS refused: client_networks 0.0.0.0/0
+    2
+PASS the firewall is unchanged (expected: ok)
+# a backup of a database with an error
+Modified 1 records successfully
+    healthy
+PASS the DC works, nothing shows the error (expected: ok)
+    freehold-dc: the backup is complete and can be restored, but dbcheck finds errors in the live database: /root/flawed/dbcheck.txt
+PASS refused: a clean result, because dbcheck finds the error
+# an empty host again
+    freehold-dc: the backup is damaged or incomplete
+PASS refused: a damaged backup, through the playbook
+    ls: cannot access '/var/lib/freehold/dc-restore': No such file or directory
+PASS no copy of the backup is left on the host (expected: fail)
+    freehold-dc: Samba refused Administrator's password: ERROR: Failed to set password for user 'Administrator': (19, '0000052D: Constraint violation - check_password_restrictions: the passw
+PASS refused: a weak password, and the reason is shown
+# restore the backup that has an error in it
+    [DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common
+            "WARNING: dbcheck finds errors that were already in the backup. Look with 'samba-tool dbcheck --cross-ncs', repair with '--fix --yes'"
+    dcb                        : ok=63   changed=11   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0
+PASS the restore finishes (expected: ok)
+    1
+PASS and warns about the error (expected: ok)
+    ls: cannot access '/var/lib/freehold/dc-restore': No such file or directory
+PASS no copy of the backup is left on the host (expected: fail)
+    Checked 3786 objects (0 errors)
+PASS the command in the manual repairs it (expected: ok)
+    == ad.beta.lab.test: 0 failed
+PASS all protocol checks (expected: ok)
 ```
 
 ## Recommendation
@@ -339,11 +378,11 @@ For other tasks:
 
 ## Long-term consequences
 
-- **Upgrades:** unchanged from spike #9: security updates install themselves, a major version comes with the Debian release and needs `samba-tool ntacl sysvolreset`. A backup should be restored to the same Samba version it was made with, so keep the old Debian release installable until new backups exist. `freehold-dc backup` records the version.
+- **Upgrades:** unchanged from spike #9: security updates install themselves, a major version comes with the Debian release and needs `samba-tool ntacl sysvolreset`. A backup should be restored to the same Samba version it was made with, so keep the old Debian release installable until new backups exist. `freehold-dc backup` records the version, and the restore warns if it differs (the warning itself was not tested: the lab has one version).
 - **Functional level:** domains are created at Samba's default, 2008 R2. Raising to 2016 worked with no failed checks, but it cannot be undone and rules out going back to a Samba version without it. Raise it only when a feature needs it. The commands are in `tests/functional-level.sh`.
 - **Backup and restore:** each backup is about 0.15 GB for 1000 users, mostly SYSVOL. It contains every password hash, the Kerberos keys and the CA's key: whoever reads it owns the domain. Encryption before it leaves the host is a requirement on #6.
 - **What a restore cannot bring back:** changes since the last backup. That includes the passwords that Windows computers change by themselves every 30 days ([Microsoft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/domain-member-maximum-machine-account-password-age)). With daily backups, about one in thirty computers would have to join again.
-- **Security:** AD and its DNS are never open to the internet, and the role refuses a setting that would do it. The CA's key is on the DC. That adds no new risk, because whoever controls the DC controls the domain, and the CA can only issue names in that domain (name constraint).
+- **Security:** AD and its DNS are never open to the internet, and a setting that would do it is refused before any host is contacted: private and VPN ranges are allowed, public ones only up to the size one organisation can own (/16, or /32 for IPv6). The CA's key is on the DC. That adds no new risk, because whoever controls the DC controls the domain, and the CA can only issue names in that domain (name constraint).
 - **Customer isolation:** one domain, one CA and one encrypted secrets file per customer. Nothing is shared.
 - **Monitoring:** the hourly check covers the service, DNS, forwarding, Kerberos, SYSVOL, the certificate and the disk. It also alerts when the internet connection is down, because forwarding then fails.
 - **Operating cost:** no manual work in normal operation. The restore should be rehearsed at least once a year per customer type, by someone who did not write it.

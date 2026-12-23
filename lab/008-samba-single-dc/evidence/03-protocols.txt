@@ -11,15 +11,15 @@
   ok    Global Catalog (3268)              dn: CN=Administrator,CN=Users,DC=ad,DC=alfa,DC=lab,DC=test
   ok    Global Catalog TLS (3269)          u:ALFA\Administrator
   ok    CLDAP DC locator (udp 389)         Is a GC of the forest:                      yes
-  ok    SMB SYSVOL (445, Kerberos)         Policies                            D        0  Wed Dec 23 18:01:20 2026
+  ok    SMB SYSVOL (445, Kerberos)         Policies                            D        0  Wed Dec 23 18:59:32 2026
   ok    SMB SYSVOL ACL                     GROUP:BUILTIN\Administrators
   ok    RPC endpoint mapper (135)          61001=drsuapi 61001=lsarpc 61002=samr 61002=netlogon
-  ok    RPC DRSUAPI on dynamic port        DSA object GUID: 47bc26ba-8c72-4132-92be-81d4b254e23b
+  ok    RPC DRSUAPI on dynamic port        DSA object GUID: 89ed6e0c-3e2a-432e-8ad6-1e27a4936ca0
   ok    Join a computer                    Joined 'LABPC' to dns domain 'ad.alfa.lab.test'
   ok    Machine account works              Join is OK
   ok    Secure dynamic DNS update          10.78.0.77
-  ok    Create a GPO (writes SYSVOL)       GPO 'lab-14446' created as {300C190B-4E44-4DCE-A120-472F1D952026}
-  ok    Create a user                      User 'u13551' added successfully
+  ok    Create a GPO (writes SYSVOL)       GPO 'lab-5640' created as {814B77D9-EFFF-4E46-9C02-9322CF55E556}
+  ok    Create a user                      User 'u15280' added successfully
   ok    Password change (kpasswd 464)      Password changed.
-  ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 3
+  ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 2
 == ad.alfa.lab.test: 0 failed

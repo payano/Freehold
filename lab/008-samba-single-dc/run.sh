@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Everything in docs/spikes/008-samba-single-dc.md, from an empty lab. About 13 minutes.
+# Everything in docs/spikes/008-samba-single-dc.md, from an empty lab. About 19 minutes.
 #   run.sh [OUTDIR]   default: evidence/; KEEP=1 keeps the VMs afterwards
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -26,6 +26,7 @@ site() { local a=$SECONDS; ./lab.sh play site.yml --limit "customer_$1" "${@:2}"
   t snapshot.sh >"$OUT/08-vm-snapshot.txt"
   { ./lab.sh ssh dcb bash -s <tests/functional-level.sh; ./lab.sh sh bash -c ". $H/tests/lib.sh; protocols dcb | tail -1"; } >"$OUT/09-functional-level.txt" 2>&1
   t guards.sh >"$OUT/10-guards.txt"
+  t failures.sh >"$OUT/11-failures.txt"
 } & b=$!
 rc=0; wait "$a" || rc=1; wait "$b" || rc=1
 echo "passed: $(cat "$OUT"/*.txt | grep -c '^PASS')"

@@ -132,7 +132,7 @@ One per customer, native, from [`services/samba-ad.yml`](services/samba-ad.yml).
 
 **Clients' DNS:** let the office router (or the VPN's resolver) answer the clients and forward only the AD domain to the domain controller. If clients use the domain controller itself, they lose the internet too when it is down.
 
-**Backup:** `freehold-dc backup DIRECTORY` on the host. It stops Samba for about a second. The result holds every password hash, so encrypt it before it leaves the host. #6 schedules it and stores it elsewhere.
+**Backup:** `freehold-dc backup DIRECTORY` on the host. It stops Samba for about a second. Exit code 4 means that the backup is complete, but the live database has errors: look with `samba-tool dbcheck --cross-ncs`, repair with `--fix --yes`, and back up again. The result holds every password hash, so encrypt it before it leaves the host. #6 schedules it and stores it elsewhere.
 
 **Restore after losing the host:**
 
@@ -140,6 +140,8 @@ One per customer, native, from [`services/samba-ad.yml`](services/samba-ad.yml).
 2. Fetch the backup to the machine that runs Ansible, and decrypt it there.
 3. `ansible-playbook -i INVENTORY/hosts.yml site.yml --limit customer_NAME -e samba_ad_restore_from=/path/to/backup`
 4. Computers that changed their machine password after the backup was made must join the domain again. Accounts and passwords changed since then must be changed again.
+
+If the backup contains database errors, the restore still finishes and prints a warning. Then run `samba-tool dbcheck --cross-ncs --fix --yes` on the host.
 
 Without one of these two options the playbook stops on a host that has no domain, so a rebuilt host never gets a new, empty one by mistake.
 

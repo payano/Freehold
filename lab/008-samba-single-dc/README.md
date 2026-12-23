@@ -4,7 +4,7 @@ Code and evidence behind [docs/spikes/008-samba-single-dc.md](../../docs/spikes/
 Three Debian 13 VMs (QEMU/KVM) run inside one Docker container, so the workstation needs only Docker, `/dev/kvm` and about 5 GB of free memory.
 
 ```sh
-./run.sh /tmp/spike8        # everything from an empty lab, about 13 minutes; without an argument it replaces evidence/
+./run.sh /tmp/spike8        # everything from an empty lab, about 19 minutes; without an argument it replaces evidence/
 KEEP=1 ./run.sh /tmp/spike8 # the same, and keep the VMs
 
 ./lab.sh up                 # just the VMs
@@ -23,5 +23,6 @@ KEEP=1 ./run.sh /tmp/spike8 # the same, and keep the VMs
 | `snapshot.sh` | backs up dcb's disk while users are being created, and goes back to it |
 | `functional-level.sh` | raises the domain to the 2016 level |
 | `guards.sh` | what the tool refuses, what the health check notices, a creation that is cut off. Rebuilds dcb |
+| `failures.sh` | playbook runs that fail (AD open to the internet, a damaged backup, a weak password), and restoring a backup with database errors. Rebuilds dcb |
 
 Passwords are random per lab and stay in the lab's Docker volume, which `down` removes.

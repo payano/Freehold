@@ -185,6 +185,15 @@ class StateTest(unittest.TestCase):
             self.s["services"]["app"]["settings"] = {"networks": text}
             self.refused("setting 'networks'")
 
+    def test_the_internet_is_not_a_network_of_the_customer(self):
+        self.native()
+        for text in ("0.0.0.0/0", "0.0.0.0/1,128.0.0.0/1", "10.0.0.0/8, ::/0", "8.0.0.0/8", "2000::/3", "10.0.0.0/7"):
+            self.s["services"]["app"]["settings"] = {"networks": text}
+            self.refused("too much of the internet")
+        for text in ("100.64.0.0/10", "192.0.2.0/24", "203.0.0.0/16", "2001:db8::/32", "fd00::/8"):
+            self.s["services"]["app"]["settings"] = {"networks": text}
+            self.app()
+
     def test_bad_port_ranges_are_refused(self):
         self.native(ports=[{"port": 6009, "to": 6000, "protocol": "tcp"}])
         self.refused("ends before it starts")

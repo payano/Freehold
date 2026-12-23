@@ -16,7 +16,7 @@ PASS the live domain is untouched (expected: ok)
 PASS refused: health, with Samba stopped
     See "systemctl status freehold-dc-check.service" and "journalctl -xeu freehold-dc-check.service" for details.
 PASS the hourly check fails (expected: fail)
-    Dec 23 18:08:04 dcb freehold-dc[1419]: ALERT samba-ad: LDAPS certificate is missing, wrong or expires within 30 days
+    Dec 23 19:06:10 dcb freehold-dc[1446]: ALERT samba-ad: LDAPS certificate is missing, wrong or expires within 30 days
 PASS and leaves alerts in the journal (expected: ok)
     healthy again
 PASS a crash is repaired by systemd (expected: ok)
@@ -30,5 +30,5 @@ PASS refused: a backup of a domain with two domain controllers, on an empty host
 PASS killed after 4 seconds (expected: fail)
 PASS the half-made domain does not count (expected: fail)
 PASS the next run completes it (expected: ok)
-    12/23/26 18:10:35  12/24/26 04:10:35  krbtgt/AD.BETA.LAB.TEST@AD.BETA.LAB.TEST
+    12/23/26 19:08:07  12/24/26 05:08:07  krbtgt/AD.BETA.LAB.TEST@AD.BETA.LAB.TEST
 PASS with the right password for Administrator (expected: ok)

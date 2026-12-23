@@ -1,14 +1,14 @@
 active
-users written so far: 59
-    file systems frozen: 1, for 0.15 s
+users written so far: 62
+    file systems frozen: 1, for 0.13 s
     backup finished after 5 s
 PASS snapshot backup while users are written (expected: ok)
-    1.8 GB
+    1.7 GB
 PASS the DC answers again (expected: ok)
-    16.2 s after the restore began
-    60
+    14.6 s after the restore began
+    64
 PASS users in the restored database (expected: ok)
-    Checked 3861 objects (0 errors)
+    Checked 3865 objects (0 errors)
 PASS dbcheck (expected: ok)
       ok    Password change (kpasswd 464)      Password changed.
       ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 0

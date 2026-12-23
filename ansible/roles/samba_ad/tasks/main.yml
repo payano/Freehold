@@ -1,11 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The customer's domain controller, from Debian's packages (spikes #8 and #9). Input: service.
-- name: Only to networks of the customer
-  ansible.builtin.assert:
-    that: service.ports | map(attribute='sources') | flatten | map(attribute='net') | select('search', '/0$') | length == 0
-    fail_msg: client_networks must not be the whole internet
-    quiet: true
-
 - name: Domain controller tool
   ansible.builtin.copy:
     src: freehold-dc
