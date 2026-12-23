@@ -1,0 +1,4 @@
+Explanation: Debian's default, Samba with security updates
+Package: src:samba
+Pin: release l=Debian-Security
+Pin-Priority: 500

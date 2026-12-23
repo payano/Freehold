@@ -1,0 +1,4 @@
+Explanation: point-release Samba without the security update (starting point of the upgrade tests)
+Package: src:samba
+Pin: release l=Debian-Security
+Pin-Priority: -1

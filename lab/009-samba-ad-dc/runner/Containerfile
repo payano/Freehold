@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs the lab's virtual machines (QEMU/KVM) and Ansible, so that the
+# workstation needs nothing but Docker and /dev/kvm.
+FROM debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      qemu-system-x86 qemu-utils cloud-image-utils openssh-client ansible-core \
+      iproute2 nftables dnsmasq-base curl ca-certificates procps python3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY vms.sh /usr/local/bin/vms
+ENTRYPOINT ["/usr/local/bin/vms", "run"]

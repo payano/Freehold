@@ -1,0 +1,5 @@
+default:         389 refused: Permission denied; 3268 bind allowed; 3269 bind allowed; 49153 bind allowed; 8080 bind allowed; 
+SocketBindDeny:  389 refused: Permission denied; 3268 refused: Operation not permitted; 3269 refused: Operation not permitted; 49153 refused: Operation not permitted; 8080 bind allowed; 
+rootless podman publishing 3268:  Error: rootlessport listen tcp 0.0.0.0:3268: bind: operation not permitted
+rootless podman publishing 8080:  62aebe3412181cb6950ed20c4bbbbf488f13ec0af4351080f9c30528de044356
+outgoing connection from the service account: works

@@ -1,0 +1,14 @@
+== native
+host itself -> 10.78.0.11:                              53 ok  88 ok  389 ok  445 ok  
+rootless container (bridge) -> 10.78.0.11:              53 NO  88 NO  389 NO  445 NO  
+rootless container -> host.containers.internal:       53 ok  88 ok  389 ok  445 ok  
+rootless container resolves dc-native.native.lab.test to: nothing
+same, with --add-host dc-native.native.lab.test:host-gateway: 53 ok  88 ok  389 ok  445 ok  
+aardvark-dns listeners next to the DC: 0 in the host network namespace
+== container, host network
+host itself -> 10.78.0.12:                              53 ok  88 ok  389 ok  445 ok  
+rootless container (bridge) -> 10.78.0.12:              53 NO  88 NO  389 NO  445 NO  
+rootless container -> host.containers.internal:       53 ok  88 ok  389 ok  445 ok  
+rootless container resolves dc-host.ct.lab.test to: nothing
+same, with --add-host dc-host.ct.lab.test:host-gateway: 53 ok  88 ok  389 ok  445 ok  
+aardvark-dns listeners next to the DC: 0 in the host network namespace

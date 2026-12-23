@@ -1,0 +1,99 @@
+== before: start from clean SYSVOL ACLs (earlier checks created GPOs over the network)
+sysvolcheck (native): ok
+sysvolcheck (host): ok
+2:4.22.11+dfsg-0+deb13u1
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u1
+2:4.22.11+dfsg-0+deb13u1
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u1
+== native: security update by unattended-upgrades (Debian's default origins)
+918 probes, 1 outage(s): 2.5 s
+Packages that will be upgraded: ldb-tools libldb2 libsmbclient0 libtalloc2 libtdb1 libtevent0t64 libwbclient0 python3-ldb python3-samba python3-talloc python3-t
+2:4.22.11+dfsg-0+deb13u3
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3
+sysvolcheck after the step: ok
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+== native.lab.test: 0 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-5445' created as {46FDA6D2-A539-474E-A884-AF9351B9CE27}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3796 objects (0 errors)
+== container: rebuild the image with the security update, replace the container
+915 probes, 1 outage(s): 2.7 s
+2:4.22.11+dfsg-0+deb13u3
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3
+sysvolcheck after the step: ok
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+== ct.lab.test: 0 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-432' created as {003D19AE-333F-4D9F-AE7C-B3955A1B4BEF}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3796 objects (0 errors)
+== native: major upgrade from backports
+922 probes, 1 outage(s): 6.0 s
+2:4.25.4+dfsg-1~bpo13+1
+Version 4.25.4-Debian-4.25.4+dfsg-1~bpo13+1
+sysvolcheck after the step: FAILED
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+  FAIL  Create a GPO (writes SYSVOL)       ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} A process has requested access to an object but has not been granted those access rights.')
+== native.lab.test: 1 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-7969' created as {E9BE359D-D8C0-488F-B880-3D9A38262280}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3804 objects (0 errors)
+== container: major upgrade, new image
+1097 probes, 1 outage(s): 2.7 s
+2:4.25.4+dfsg-1~bpo13+1
+Version 4.25.4-Debian-4.25.4+dfsg-1~bpo13+1
+sysvolcheck after the step: FAILED
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+  FAIL  Create a GPO (writes SYSVOL)       ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} A process has requested access to an object but has not been granted those access rights.')
+== ct.lab.test: 1 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-618' created as {1C32374A-886A-45CD-B570-0458305C691E}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3804 objects (0 errors)
+== container: roll back to the 4.22 image on the upgraded state
+550 probes, 1 outage(s): 2.2 s
+2:4.22.11+dfsg-0+deb13u3
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3
+active
+sysvolcheck after the step: FAILED
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+== ct.lab.test: 0 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-419' created as {E1E0A743-131D-4FCB-AA02-313D451F3C1C}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3812 objects (0 errors)
+== native: roll back to 4.22 packages on the upgraded state
+552 probes, 1 outage(s): 2.8 s
+Removing 'diversion of /lib/systemd/system/samba-ad-dc.service to /lib/systemd/system/samba-ad-dc.service.usr-is-merged by samba-ad-dc'
+Processing triggers for libc-bin (2.41-12+deb13u6) ...
+Processing triggers for man-db (2.13.1-1) ...
+active
+2:4.22.11+dfsg-0+deb13u3
+Version 4.22.11-Debian-4.22.11+dfsg-0+deb13u3
+sysvolcheck after the step: FAILED
+  default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
+sysvolcheck after sysvolreset: ok
+  default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+== native.lab.test: 0 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-9681' created as {4B433232-AD7D-4649-9D28-F114AAC8AC41}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3812 objects (0 errors)

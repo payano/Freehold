@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A domain-independent test client.
+- name: Test client
+  hosts: client
+  gather_facts: false
+  tasks:
+    - name: Stop systemd-resolved, each test points DNS at the DC under test
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        state: stopped
+        enabled: false
+        masked: true
+    - name: Replace the resolv.conf link by a file
+      ansible.builtin.copy:
+        content: "nameserver {{ dns_forwarder }}\n"
+        dest: /etc/resolv.conf
+        follow: false
+        mode: "0644"
+    - name: Install the client tools
+      ansible.builtin.apt:
+        name: [krb5-user, ldap-utils, libsasl2-modules-gssapi-mit, smbclient, samba-common-bin, python3-samba,
+               samba-ad-provision, samba-dsdb-modules, bind9-dnsutils, bind9-utils, acl, attr, winbind, netcat-openbsd]
+        update_cache: true
+        install_recommends: false
+    - name: Stop winbind, the tests only use the tools
+      ansible.builtin.systemd_service:
+        name: winbind
+        state: stopped
+        enabled: false
+    - name: Copy the test scripts
+      ansible.builtin.copy:
+        src: ../tests/
+        dest: /root/tests/
+        mode: preserve

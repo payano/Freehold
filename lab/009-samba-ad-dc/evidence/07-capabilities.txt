@@ -1,0 +1,19 @@
+default podman capabilities: CapEff:	00000000800405fb
+rootful, default capabilities                        PROVISION FAILED: ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} A process has requested access to an object but has not been granted those access rights.')
+rootful, + SYS_ADMIN                                 provision ok | sysvolcheck ok | samba stays up | 0 permission errors in log
+rootful, + SYS_ADMIN, no-new-privileges              provision ok | sysvolcheck ok | samba stays up | 0 permission errors in log
+rootful, --privileged                                provision ok | sysvolcheck ok | samba stays up | 0 permission errors in log
+rootful, NTACL in user.* xattr (non-default)         provision ok | sysvolcheck FAILED: ERROR(<class 'OSError'>): Could not access /var/lib/samba/sysvol/probe.test: No data available - [Errno 61] No data available: '/var/lib/samba/sysvol/probe.test' | samba stays up | 0 permission errors in log
+rootful, user namespace of 5M IDs, + SYS_ADMIN       PROVISION FAILED: ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} A process has requested access to an object but has not been granted those access rights.')
+rootless, default subuid range                       PROVISION FAILED: INTERNAL ERROR: Security context active token stack underflow! in  () () pid 5 (4.22.11-Debian-4.22.11+dfsg-0+deb13u1)
+rootless, --privileged                               PROVISION FAILED: INTERNAL ERROR: Security context active token stack underflow! in  () () pid 5 (4.22.11-Debian-4.22.11+dfsg-0+deb13u1)
+rootless, NTACL in user.* xattr                      PROVISION FAILED: INTERNAL ERROR: Security context active token stack underflow! in  () () pid 5 (4.22.11-Debian-4.22.11+dfsg-0+deb13u1)
+rootless, xattrs in a tdb file (posix:eadb)          PROVISION FAILED: INTERNAL ERROR: Security context active token stack underflow! in  () () pid 5 (4.22.11-Debian-4.22.11+dfsg-0+deb13u1)
+rootless, 5M subuids                                 PROVISION FAILED: ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} A process has requested access to an object but has not been granted those access rights.')
+rootless, 5M subuids, NTACL in user.* xattr          provision ok | sysvolcheck FAILED: ERROR(<class 'OSError'>): Could not access /var/lib/samba/sysvol/probe.test: No data available - [Errno 61] No data available: '/var/lib/samba/sysvol/probe.test' | samba stays up | 0 permission errors in log
+== deployed container
+privileged=false userns= network=host apparmor=containers-default-0.62.2 caps-added=[CAP_SYS_ADMIN]
+== where SYSVOL keeps its ACLs
+security.NTACL
+system.posix
+system.posix
