@@ -233,7 +233,7 @@ OK
 7 service definitions are valid
 ```
 
-**9. After a reboot** ([07-reboot.txt](../../lab/003-ansible-base/evidence/07-reboot.txt)): all services on both hosts were healthy about 15 seconds after boot, without Ansible.
+**9. After a reboot** ([07-reboot.txt](../../lab/003-ansible-base/evidence/07-reboot.txt)): all services on both hosts were healthy within 25 seconds of boot, without Ansible.
 
 **10. A run that fails midway is completed by the next one** ([09-interrupted.txt](../../lab/003-ansible-base/evidence/09-interrupted.txt), shortened)
 
