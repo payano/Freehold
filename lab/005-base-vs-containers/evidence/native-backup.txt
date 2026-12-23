@@ -1,0 +1,13 @@
+SYSVOL files with security.NTACL before: 12
+PASS sysvolcheck before backup (expected: ok)
+PASS SYSVOL has NTACLs to lose (expected: ok)
+PASS restic backup of /var/lib/samba and /etc/samba (expected: ok)
+PASS state is gone (expected: fail)
+    Summary: Restored 53 files/dirs (43.103 MiB) in 0:00
+PASS restic restore (expected: ok)
+SYSVOL files with security.NTACL after: 12
+PASS NTACLs, POSIX ACLs and owners identical (expected: ok)
+PASS sysvolcheck after restore (expected: ok)
+    Checking 3786 objects
+    Checked 3786 objects (0 errors)
+PASS dbcheck after restore (expected: ok)

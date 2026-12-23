@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Spike #4's Debian 13 host stand-in plus the components decision #5 places.
+# Lab only: production hosts are real VMs (see #2).
+FROM freehold-lab-host:trixie
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends podman uidmap passt aardvark-dns nftables catatonit \
+      samba-ad-dc samba-ad-provision winbind acl attr restic wireguard-tools prometheus-node-exporter \
+ && apt-get clean && rm -rf /var/lib/apt/lists/* \
+ && systemctl mask samba-ad-dc smbd nmbd winbind \
+ && ln -s /usr/lib/systemd/system/network-online.target /etc/systemd/system/multi-user.target.wants/ \
+ && useradd --create-home --shell /bin/bash freehold \
+ && useradd --create-home --shell /bin/bash other \
+ && mkdir -p /var/lib/systemd/linger && touch /var/lib/systemd/linger/freehold

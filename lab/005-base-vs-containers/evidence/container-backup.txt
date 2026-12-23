@@ -1,0 +1,37 @@
+PASS deploy old version (expected: ok)
+17.5
+CREATE TABLE
+INSERT 0 1
+PASS upgrade = change the image tag, restart the unit (expected: ok)
+17.6
+PASS data after upgrade (expected: ok)
+PASS roll back = old tag, restart (expected: ok)
+17.5
+PASS data after rollback (expected: ok)
+PASS online dump streamed into restic (expected: ok)
+owner inside the volume, seen from the host: 100069:100069
+PASS cold volume backup by restic as root (expected: ok)
+# the same files on a host where the account got another subordinate ID range (user 'other')
+/etc/subuid:freehold:100000:65536
+/etc/subuid:other:165536:65536
+    17
+PASS readable with the original range (expected: ok)
+    time="2026-12-23T13:10:58Z" level=warning msg="Alternatively, you can enable lingering with: `loginctl enable-linger 1001` (possibly as root)"
+    time="2026-12-23T13:10:58Z" level=warning msg="Falling back to --cgroup-manager=cgroupfs"
+    cat: /srv/moved-volume/PG_VERSION: Permission denied
+    time="2026-12-23T13:10:58Z" level=warning msg="Failed to add pause process to systemd sandbox cgroup: dbus: couldn't determine address of session bus"
+PASS readable with another range (expected: fail)
+PASS wipe the volume (expected: ok)
+    Summary: Restored 1010 files/dirs (38.581 MiB) in 0:00
+PASS restore the volume (expected: ok)
+PASS owner restored (expected: ok)
+PASS service starts on the restored volume (expected: ok)
+PASS data after volume restore (expected: ok)
+PASS wipe the volume again (expected: ok)
+PASS deploy the newer version empty (expected: ok)
+     set_config 
+    ------------
+     
+    (1 row)
+PASS load the dump into the newer version (expected: ok)
+PASS data after dump restore (expected: ok)

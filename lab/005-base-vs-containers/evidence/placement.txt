@@ -1,0 +1,13 @@
+# VPN: create a WireGuard interface in the host's network namespace
+PASS native: create wg interface (expected: ok)
+    ip: RTNETLINK answers: Operation not permitted
+PASS rootless container, host network, NET_ADMIN: create wg interface (expected: fail)
+    wg-native        DOWN           <POINTOPOINT,NOARP> 
+PASS native wg interface exists on the host (expected: ok)
+    Device "wg-ct" does not exist.
+PASS container wg interface exists on the host (expected: fail)
+# Backup: read root-owned state (stand-in for the DC's private directory, mode 0700)
+PASS native restic as root (expected: ok)
+    error: openfile for readdirnames failed: open /data: permission denied
+    Fatal: unable to save snapshot: snapshot is empty
+PASS rootless restic container with the directory mounted (expected: fail)

@@ -1,0 +1,29 @@
+Taken 2026-12-23
+== debian:13
+podman | 5.4.2+ds1-2+b2 | http://deb.debian.org/debian trixie/main amd64 Packages
+crun | 1.21-1 | http://deb.debian.org/debian trixie/main amd64 Packages
+aardvark-dns | 1.14.0-3 | http://deb.debian.org/debian trixie/main amd64 Packages
+samba-ad-dc | 2:4.22.11+dfsg-0+deb13u3 | http://deb.debian.org/debian-security trixie-security/main amd64 Packages
+restic | 0.18.0-1+b4 | http://deb.debian.org/debian trixie/main amd64 Packages
+wireguard-tools | 1.0.20210914-3 | http://deb.debian.org/debian trixie/main amd64 Packages
+== ubuntu:26.04
+podman | 5.7.0+ds2-3build1 | http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages
+crun | 1.21-1ubuntu3 | http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages
+aardvark-dns | 1.16.0-3 | http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages
+samba-ad-dc | 2:4.23.6+dfsg-1ubuntu2.8 | http://archive.ubuntu.com/ubuntu resolute-updates/universe amd64 Packages
+restic | 0.18.1-3ubuntu1 | http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages
+wireguard-tools | 1.0.20250521-1ubuntu1 | http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages
+== almalinux:10
+podman | 6.1.4-5.el10_3.alma.1 | appstream
+crun | 1.31-1.el10_3 | appstream
+aardvark-dns | 2.1.0-1.el10 | appstream
+samba-dc | NOT PACKAGED
+restic | 0.19.1-1.el10_3 | epel
+wireguard-tools | 1.0.20250521-1.el10 | appstream
+== fedora:45
+podman | 6.2.1-1.fc45 | updates
+crun | 1.32-1.fc45 | updates
+aardvark-dns | 2.1.0-1.fc45 | fedora
+samba-dc | 4.25.3-1.fc45 | updates
+restic | 0.19.1-1.fc45 | fedora
+wireguard-tools | 1.0.20260223-2.fc45 | fedora
