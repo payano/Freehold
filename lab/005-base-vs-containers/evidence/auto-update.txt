@@ -13,13 +13,48 @@ PASS still the old version (expected: ok)
     Copying blob sha256:c71fd96474a4fcc27846e2586111062559011ad5a2d5c3ec63faa6a590f81ce0
     Copying config sha256:d741b376874687de90374fd34f55c6b2760e8f7bd7e4ae5cd47f50757fc08cf8
     Writing manifest to image destination
-    au.service true
+    au.service updated=true
 PASS backup works, so the update runs (expected: ok)
 PASS new version runs (expected: ok)
 PASS restart on the same tag does not go back (expected: ok)
 PASS still the new version (expected: ok)
-# drop the other name of the old image, stop the registry, then prune as podman-auto-update.service does
-PASS prune (expected: ok)
-PASS roll back to the local tag, without a registry (expected: ok)
+# from here only the job's own tags keep the old image
+    au.service updated=false
+PASS next daily run, nothing new (expected: ok)
+PASS roll back to :previous, without a registry (expected: ok)
 PASS old version runs again (expected: ok)
 PASS data after update and rollback (expected: ok)
+PASS daily run while rolled back (expected: ok)
+PASS restart while rolled back (expected: ok)
+PASS still the old version (expected: ok)
+# a job that is interrupted right after the update (here the tag moves from 17.6 to 17.5)
+PASS back on the tag (expected: ok)
+PASS 17.6 runs (expected: ok)
+PASS the tag moves (expected: ok)
+    Copying blob sha256:f5c4e92fee4e385303d615b40d5818962628ca168213a98c8c28e8dbe138bcbc
+    Copying config sha256:deedec4d7fe463f0d7dac743340b1f6ebc12fdf788510ab616dbe6da9e1d9c1e
+    Writing manifest to image destination
+    au.service updated=true
+PASS interrupted job (expected: ok)
+PASS 17.5 runs (expected: ok)
+    au.service updated=false
+PASS next daily run finishes the bookkeeping (expected: ok)
+PASS roll back to :previous (expected: ok)
+PASS 17.6 runs again (expected: ok)
+PASS data is still there (expected: ok)
+# an update to an image that does not work
+PASS a broken image is published under the tag's name (expected: ok)
+PASS back on the working image, with updates on (expected: ok)
+PASS deploy it (expected: ok)
+    Copying config sha256:4d0ef709844dbb166a3ec66235910e7c0132d9e104d2ae889a1d75c04509cf2e
+    Writing manifest to image destination
+    au.service updated=true
+    health check failed
+PASS the job reports the broken update (expected: fail)
+    Error: no container with name or ID "au" found: no such container
+    error: failed to save /au.sql: read /au.sql: no data read
+    Warning: at least one source file could not be read
+PASS next daily run stops at the backup (expected: fail)
+PASS roll back to :previous (expected: ok)
+PASS 17.6 runs again (expected: ok)
+PASS data survived the broken update (expected: ok)

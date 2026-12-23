@@ -93,19 +93,23 @@ This confirms the hypothesis, with three clarifications: the VPN is split into d
 |---|---|---|
 | Security fixes | daily, `unattended-upgrades`. Samba and most C packages get fixes from the security archive; Podman and restic (Go) mostly wait for a Debian point release | daily, within a pinned minor tag, through the update job below; Caddy is pinned exactly (#4) |
 | Major versions | with the Debian release, tested on a restored copy first; run `samba-tool ntacl sysvolreset` after a major Samba upgrade or rollback (#9) | a reviewed change of the image tag in Ansible, one stack at a time, after a backup |
-| Rollback | one package within the same Debian release: `apt` downgrade (tested for Samba in #9). A Debian release upgrade: VM snapshot taken just before it with the host shut down, or a full restore; never an `apt` downgrade | manual upgrade: set the old tag. Automatic update: use the local rollback tag. **Both only if the data format is unchanged**; otherwise also restore the backup taken before the update |
+| Rollback | one package within the same Debian release: `apt` downgrade (tested for Samba in #9). A Debian release upgrade: VM snapshot taken just before it with the host shut down, or a full restore; never an `apt` downgrade | manual upgrade: set the old tag. Automatic update: use the local `:previous` tag. **Both only if the data format is unchanged**; otherwise also restore the backup taken before the update |
 | Restarts | kernel updates need a planned reboot window | only the affected stack restarts |
 
 **Automatic image updates.** Podman's own `podman-auto-update.timer` is not enough for services with data. The tag stays the same when its content changes, so there is no old tag to go back to. Its service also prunes unnamed images afterwards, nothing takes a backup first, and its default automatic rollback could start an old image on data that the new one has already migrated. Freehold therefore disables that timer, which changes the rule from #4, and runs one update job per host:
 
 1. Back up every stack. If a stack's backup fails, nothing is updated and #7 raises an alert.
-2. Give each running image a local tag, `localhost/rollback/<stack>:previous`. Tagged images survive `podman image prune`, and the rollback needs no registry.
+2. Tag the image each auto-updating **container** runs as `localhost/rollback/<container>:running`. Tags are per container, so an application, its database and its cache do not overwrite each other's.
 3. Run `podman auto-update --rollback=false`.
-4. Run each stack's health check. A failure raises an alert, and a person decides between rolling back the image only and restoring the data too.
+4. For every container whose image changed, or that is gone, move the `:running` image to `localhost/rollback/<container>:previous`. This also happens when the update failed. A container whose image did not change keeps its older `:previous`. Then remove the `:running` tag.
+5. Run each stack's health check. A failure raises an alert, and a person decides between rolling back the image only and restoring the data too.
+6. If everything succeeded, run `podman image prune -f`. It removes only images without a name, so this is where images older than `:previous` go.
 
-To roll back, Ansible sets the stack's image to the rollback tag without `AutoUpdate`, which also stops further updates until someone has fixed the cause. Recording the image digest instead was tried first and failed: an image can have several digests, and the recorded one was not the one the registry served.
+`:previous` is therefore kept until that container's next real update, however many daily runs pass, and it needs no registry. If the job is interrupted, the leftover `:running` tag tells the next run to do step 4 first.
 
-A stack may only use `AutoUpdate=registry` if its definition declares a backup and a health check. Otherwise its image is updated by hand. The lab tested the order, the stop on a failed backup and the rollback for one stack (Evidence, block 3). #3 builds the job, #6 supplies the backup step, and #23 must test it with Nextcloud, which migrates its database at startup and refuses to start on data from a newer version.
+To roll back, Ansible sets the container's image to `:previous` without `AutoUpdate`. That also stops further updates of it, and the job leaves its tags alone, until someone has fixed the cause. Recording the image digest instead was tried first and failed: an image can have several digests, and the recorded one was not the one the registry served.
+
+A stack may only use `AutoUpdate=registry` if its definition declares a backup and a health check. Otherwise its image is updated by hand. The lab tested the job for one container: a failed backup, a daily run without news, a daily run while rolled back, an interrupted job and a broken image (Evidence, block 3). #3 builds the job, #6 supplies the backup step, and #23 must test it with Nextcloud, which migrates its database at startup and refuses to start on data from a newer version.
 
 **Manual upgrades.** Changing the tag and going back worked for a PostgreSQL minor version with the data intact (Evidence, block 3). A PostgreSQL **major** version cannot be rolled back that way, or upgraded by changing the tag. It needs a dump and a load. The same caution applies to applications that migrate their database at startup, such as Nextcloud and Keycloak.
 
@@ -134,7 +138,7 @@ On 2026-12-23 Debian 13's Podman had six open CVEs that are fixed in testing (pl
 3. **No secrets in the environment of the service account.** CVE-2026-57231 lets an image read variables from the Podman process. Secrets go through `podman secret`, as in the lab.
 4. **No `podman load` or `podman kube play` of files from outside the project** (CVE-2025-11395, CVE-2025-9566).
 5. **Someone watches.** #7 alerts on new open CVEs for Podman, crun, netavark and aardvark-dns, and each is assessed against this list.
-6. **A writable volume is shared only between containers of the same stack**, and tmpfs mounts in such a stack use `notmpcopyup` (see CVE-2026-133553 below). This includes the tmpfs mounts that `ReadOnly=true` adds by itself: set `ReadOnlyTmpfs=false` and list them explicitly.
+6. **A writable volume is shared only between containers of the same stack**, and tmpfs mounts in such a stack use `notmpcopyup` (see CVE-2026-133553 below). This includes the tmpfs mounts that `ReadOnly=true` adds by itself: set `ReadOnlyTmpfs=false` and list them explicitly. Containers in systemd mode and `--image-volume=tmpfs` can add such mounts too, so #3 checks the generated OCI configuration for `tmpcopyup` rather than only the quadlet file.
 
 The five crun CVEs:
 
@@ -143,7 +147,7 @@ The five crun CVEs:
 | CVE-2026-133553 | **Applies, and has no fix in any Debian release yet.** See below |
 | CVE-2026-88264, CVE-2026-88265 | not exposed: they need a container without its own `/dev` mount, and Podman mounts one |
 | CVE-2026-47766 | not exposed, for the same reason |
-| CVE-2026-30892 | `exec` with user `1` runs as the container's root. Only our own scripts use `exec`: they must not pass `--user 1` |
+| CVE-2026-30892 | not exposed through Podman: `podman exec --user 1` ran as uid 1 when the reviewer tested it in this lab. Only calling `crun exec -u 1` directly is affected, and nothing in Freehold does |
 
 **CVE-2026-133553** needs no malicious image. A compromised container that shares a writable volume with a container being created can make crun copy image files onto host files. A stack where an application and its background worker share a volume, as Nextcloud's usually do, fits that description. Rootless operation limits the files to those the `freehold` account can write, but that includes the other stacks' data and quadlet files. The flaw is in tmpfs mounts with `tmpcopyup`, which Podman adds by default, so condition 6 removes the trigger until there is a fix.
 
@@ -172,7 +176,7 @@ The remaining risk is that an image we trust can be compromised at its source. C
 
 ## Evidence
 
-Code and full output: [`lab/005-base-vs-containers/`](../../lab/005-base-vs-containers/). `run.sh` rebuilds the lab and runs all 51 checks, and all of them passed. "expected: fail" marks checks where failing is the correct result.
+Code and full output: [`lab/005-base-vs-containers/`](../../lab/005-base-vs-containers/). `run.sh` rebuilds the lab and runs all 71 checks, and all of them passed. "expected: fail" marks checks where failing is the correct result.
 
 The host was a Debian 13 systemd container, not a VM, with rootless Podman nested in it. The DC was provisioned but not running during its backup; #9 tested a running one.
 
@@ -226,16 +230,25 @@ PASS readable with another range (expected: fail)
 The update job's order and rollback ([auto-update.txt](../../lab/005-base-vs-containers/evidence/auto-update.txt)):
 
 ```text
-PASS the tag moves to the new version (expected: ok)
 PASS backup fails (no repository), so no update (expected: fail)
 PASS still the old version (expected: ok)
 PASS backup works, so the update runs (expected: ok)
 PASS new version runs (expected: ok)
-# drop the other name of the old image, stop the registry, then prune as podman-auto-update.service does
-PASS prune (expected: ok)
-PASS roll back to the local tag, without a registry (expected: ok)
+# from here only the job's own tags keep the old image
+    au.service updated=false
+PASS next daily run, nothing new (expected: ok)
+PASS roll back to :previous, without a registry (expected: ok)
 PASS old version runs again (expected: ok)
 PASS data after update and rollback (expected: ok)
+PASS daily run while rolled back (expected: ok)
+PASS still the old version (expected: ok)
+# a job that is interrupted right after the update (here the tag moves from 17.6 to 17.5)
+PASS next daily run finishes the bookkeeping (expected: ok)
+PASS 17.6 runs again (expected: ok)
+# an update to an image that does not work
+PASS the job reports the broken update (expected: fail)
+PASS roll back to :previous (expected: ok)
+PASS data survived the broken update (expected: ok)
 ```
 
 **4. A native agent survives a failure of the container platform** ([runtime-failure.txt](../../lab/005-base-vs-containers/evidence/runtime-failure.txt))
