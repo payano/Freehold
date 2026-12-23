@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Check every customer's desired state on the machine that runs Ansible. Nothing
+# has been contacted or changed when this fails, and one error stops every host.
+- name: Validate the desired state
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: The host belongs to exactly one customer
+      delegate_to: localhost
+      ansible.builtin.assert:
+        that: group_names | select('match', '^customer_') | length == 1
+        fail_msg: "{{ inventory_hostname }} must be in exactly one group called customer_NAME"
+        quiet: true
+
+    # The output is data, not templates: Ansible never evaluates {{ '{{' }} }} in it.
+    - name: Resolve the desired state
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv: >-
+          {{ [ansible_playbook_python, playbook_dir ~ '/tools/freehold_state.py', 'resolve',
+              '--state', freehold_customer_dir ~ '/state.yml',
+              '--secrets', freehold_customer_dir ~ '/secrets.sops.yml',
+              '--customer', freehold_customer,
+              '--hosts', groups['customer_' ~ freehold_customer] | join(','),
+              '--services'] + freehold_service_dirs }}
+      register: resolved
+      changed_when: false
+      check_mode: false
+
+    - name: Keep this host's part
+      ansible.builtin.set_fact:
+        freehold_services: "{{ (resolved.stdout | from_json).hosts[inventory_hostname] }}"

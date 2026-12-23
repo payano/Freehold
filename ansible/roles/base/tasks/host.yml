@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: SSH accepts keys only
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-freehold.conf
+    content: |
+      # Managed by Ansible.
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+
+- name: Daily security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+# The whole ruleset is one file, so 'nft -f /etc/nftables.conf' by hand and
+# 'systemctl reload nftables' both give the complete, correct firewall.
+- name: Firewall
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0755"
+    validate: /usr/sbin/nft -c -f %s
+
+- name: Ports below 1024 stay reserved for root (the kernel default, pinned)
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: "1024"
+    sysctl_set: true
+    sysctl_file: /etc/sysctl.d/50-freehold-privileged-ports.conf
+
+- name: Native components run now and at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item.health_check.unit }}"
+    state: started
+    enabled: true
+  loop: "{{ freehold_services | selectattr('kind', 'equalto', 'native') | rejectattr('role') | rejectattr('name', 'equalto', 'podman') }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Not handlers: those are lost when a run is cut off, and the next run would
+# report success while sshd or the firewall still ran with the old files.
+- name: SSH and the firewall follow their files
+  ansible.builtin.command:
+    argv: "{{ ['/usr/local/sbin/freehold-host', 'activate', item.name, item.file, '--', 'systemctl', item.action, item.name ~ '.service'] }}"
+  loop:
+    - {name: ssh, file: /etc/ssh/sshd_config.d/10-freehold.conf, action: restart}
+    - {name: nftables, file: /etc/nftables.conf, action: reload}
+  loop_control:
+    label: "{{ item.name }}"
+  register: base_activated
+  changed_when: base_activated.stdout is match('changed')

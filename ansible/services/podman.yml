@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: podman
+title: Container platform (rootless)
+kind: native
+version: debian-13
+required: true
+# aardvark-dns and catatonit are only Recommends in Debian, but needed (spike #4).
+packages: [podman, crun, uidmap, passt, netavark, aardvark-dns, catatonit, dbus-user-session]
+settings: {}
+health_check: {unit: user@5000.service}
+backup: {stateless: true}

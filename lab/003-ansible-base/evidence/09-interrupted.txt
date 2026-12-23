@@ -1,0 +1,46 @@
+# the host drifted: sshd takes passwords and the firewall has an extra port
+    denied (publickey,password)
+PASS sshd offers passwords (expected: ok)
+    		tcp dport { 22, 9999 } accept
+PASS port 9999 is open (expected: ok)
+    
+    fatal: [beta1]: FAILED$REDACTED$ => {"changed": false, "checksum": "91d0ccbd3dddaa6f5f5efeee64c42df4680170ba", "msg": "Task failed: Module failed: Unable to make b'/root/.ansible/tmp/ansible-tmp-1798039657.5192528-5425-230410177500816/.source' into to '/etc/apt/apt.conf.d/20auto-upgrades', failed final rename from '/etc/apt/apt.conf.d/.ansible_tmpm0piu7uu20auto-upgrades': [Errno 1] Operation not permitted: b'/etc/apt/apt.conf.d/.ansible_tmpm0piu7uu20auto-upgrades' -> b'/etc/apt/apt.conf.d/20auto-upgrades'"}
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=17   changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+PASS run 1 stops in the base, after writing the sshd file (expected: fail)
+    PasswordAuthentication no
+PASS file says no (expected: ok)
+    denied (publickey,password)
+PASS but sshd still offers passwords (expected: ok)
+    
+    failed: [beta1] (item=whoami-app) => {"ansible_loop_var": "item", "changed": false, "checksum": "81bf4f0fe8ccbda8f5a191164e01e14bd2cfafa6", "item": {"capabilities": ["NET_BIND_SERVICE"], "command": [], "config_mount": "", "depends_on": [], "env": {"WHOAMI_NAME": "after-the-failure"}, "image": "docker.io/traefik/whoami:v1.11.0", "key": "app", "name": "whoami-app", "on_own_network": false, "on_proxy_network": true, "read_only": true, "rolled_back": false, "secrets": [], "tmpfs": [], "volumes": []}, "msg": "Task failed: Module failed: Unable to make b'/root/.ansible/tmp/ansible-tmp-1798039706.7933705-5647-69402178105195/.source.container' into to '/etc/containers/systemd/users/5000/whoami/whoami-app.container', failed final rename from '/etc/containers/systemd/users/5000/whoami/.ansible_tmpohl2r5n0whoami-app.container': [Errno 1] Operation not permitted: b'/etc/containers/systemd/users/5000/whoami/.ansible_tmpohl2r5n0whoami-app.container' -> b'/etc/containers/systemd/users/5000/whoami/whoami-app.container'"}
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=39   changed=5    unreachable=0    failed=1    skipped=3    rescued=0    ignored=0   
+PASS run 2 stops in whoami, after writing its environment (expected: fail)
+    denied (publickey)
+PASS sshd offers keys only (expected: ok)
+PASS port 9999 is closed (expected: fail)
+    WHOAMI_NAME=after-the-failure
+PASS file has the new name (expected: ok)
+PASS but the container does not (expected: fail)
+    
+    fatal: [beta1]: FAILED$REDACTED$ => {"changed": false, "checksum": "170f03c474e27959ba762f787ca83b5e6754675a", "msg": "Task failed: Module failed: Unable to make b'/root/.ansible/tmp/ansible-tmp-1798039766.5301468-5931-252974563586577/.source.json' into to '/etc/freehold/services/proxy.json', failed final rename from '/etc/freehold/services/.ansible_tmp1npnhnx4proxy.json': [Errno 1] Operation not permitted: b'/etc/freehold/services/.ansible_tmp1npnhnx4proxy.json' -> b'/etc/freehold/services/proxy.json'"}
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=50   changed=4    unreachable=0    failed=1    skipped=4    rescued=0    ignored=0   
+PASS run 3 stops in the proxy, after writing its routes (expected: fail)
+    Name: after-the-failure
+PASS the container has the new name (expected: ok)
+PASS Caddy still has the old configuration (expected: fail)
+    TASK [Everything on the host is healthy] ***************************************
+    ok: [beta1]
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=60   changed=2    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+PASS run 4 completes (expected: ok)
+    new@example.org
+PASS Caddy has the new configuration (expected: ok)
+    beta1                      : ok=60   changed=0    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+PASS a fifth run changes nothing (expected: ok)

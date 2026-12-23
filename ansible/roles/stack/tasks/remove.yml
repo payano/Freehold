@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Remove services that this host has but should not have.
+# Volumes, Podman secrets and packages stay: removing data is a separate, deliberate step.
+- name: Services deployed on this host
+  ansible.builtin.find:
+    paths: "{{ freehold_etc }}/services"
+    patterns: "*.json"
+  register: stack_deployed
+
+- name: Remove
+  ansible.builtin.include_tasks: remove-one.yml
+  loop: "{{ stack_deployed.files | map(attribute='path') | map('basename') | map('regex_replace', '[.]json$', '')
+    | difference(freehold_services | map(attribute='name')) | sort }}"
+  loop_control:
+    loop_var: stack_old

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: "Read what was deployed ({{ stack_old }})"
+  ansible.builtin.slurp:
+    src: "{{ freehold_etc }}/services/{{ stack_old }}.json"
+  register: stack_old_file
+
+- name: "Remember it ({{ stack_old }})"
+  ansible.builtin.set_fact:
+    stack_old_def: "{{ stack_old_file.content | b64decode | from_json }}"
+
+- name: "Stop it ({{ stack_old }})"
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-host, stop, "{{ stack_old }}"]
+  changed_when: true
+
+- name: "Delete its files ({{ stack_old }})"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ [freehold_quadlet_dir ~ '/' ~ stack_old, freehold_etc ~ '/' ~ stack_old,
+    '/etc/systemd/user/freehold-' ~ stack_old ~ '.socket', '/etc/systemd/user/sockets.target.wants/freehold-' ~ stack_old ~ '.socket']
+    + (stack_old_def.containers | default([]) | map(attribute='name') | map('regex_replace', '^(.*)$', freehold_etc ~ '/env/\\1.env')) }}"
+
+- name: "Forget its units ({{ stack_old }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+
+# Last, so an interrupted removal is picked up by the next run.
+- name: "Delete its definition ({{ stack_old }})"
+  ansible.builtin.file:
+    path: "{{ freehold_etc }}/services/{{ stack_old }}.json"
+    state: absent

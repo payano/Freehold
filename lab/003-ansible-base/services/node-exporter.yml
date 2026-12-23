@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lab only: a native component that a customer can switch on and off. #7 picks the real agent.
+name: node-exporter
+title: Host metrics
+kind: native
+version: debian-13
+required: false
+packages: [prometheus-node-exporter]
+ports: [{port: 9100, protocol: tcp}]
+settings: {}
+health_check: {unit: prometheus-node-exporter.service}
+backup: {stateless: true}

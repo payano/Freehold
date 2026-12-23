@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Platform constants, the same for every customer. Customer choices live in
+# customers/NAME/state.yml in the inventory.
+freehold_user: freehold
+# Fixed on every host: files in volumes belong to subordinate IDs, so a backup
+# is only readable on a host with the same values (decision #5). Never change
+# them on a host that holds data.
+#   5000: outside Debian's system range (below 1000) and the first login accounts.
+#   400000-465535: above the first four ranges useradd hands out from 100000,
+#   below systemd-nspawn's 524288.
+freehold_uid: 5000
+freehold_gid: 5000
+freehold_subid_start: 400000
+freehold_subid_count: 65536
+freehold_user_env:
+  XDG_RUNTIME_DIR: /run/user/{{ freehold_uid }}
+  # Set explicitly: a root login has its own bus here, and with that one Podman
+  # cannot reach the account's systemd and "podman exec" is refused.
+  DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/{{ freehold_uid }}/bus
+# Root-owned, so a container that escapes as the service account cannot change
+# what the account's own units run.
+freehold_quadlet_dir: /etc/containers/systemd/users/{{ freehold_uid }}
+freehold_etc: /etc/freehold
+# Run as "COMMAND SERVICE" before an update; exit 0 means the backup is safe.
+# Task #6 installs it. Until then every stack with data is left alone by the
+# update job, which reports it.
+freehold_backup_command: /usr/local/sbin/freehold-backup
+freehold_service_dirs: ["{{ playbook_dir }}/services"]
+freehold_customer: "{{ group_names | select('match', '^customer_') | map('regex_replace', '^customer_', '') | first }}"
+freehold_customer_dir: "{{ inventory_dir }}/customers/{{ freehold_customer }}"

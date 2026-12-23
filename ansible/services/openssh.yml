@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: openssh
+title: Remote administration (SSH, keys only)
+kind: native
+version: debian-13
+required: true
+packages: [openssh-server]
+ports: [{port: 22, protocol: tcp}]
+settings: {}
+health_check: {unit: ssh.service}
+backup: {stateless: true}

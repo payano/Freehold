@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Only Debian 13 is supported (decision 5)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Debian'
+      - ansible_facts['distribution_major_version'] == '13'
+    quiet: true
+
+# Before the packages, so nothing can use Podman with other IDs.
+- name: Service account
+  ansible.builtin.import_tasks: account.yml
+
+- name: Packages
+  ansible.builtin.apt:
+    name: "{{ ['sudo', 'curl', 'acl'] + (freehold_services | selectattr('kind', 'equalto', 'native') | map(attribute='packages') | flatten) }}"
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+# Directories and the tool first: the later parts use it to put their files into use.
+- name: Host tool
+  ansible.builtin.import_tasks: tool.yml
+
+- name: Host
+  ansible.builtin.import_tasks: host.yml
+
+- name: Container platform
+  ansible.builtin.import_tasks: podman.yml
+
+- name: Update job
+  ansible.builtin.import_tasks: update.yml
+
+- name: Native components are healthy
+  ansible.builtin.command:
+    argv: "{{ ['/usr/local/sbin/freehold-host', 'health']
+      + (freehold_services | selectattr('kind', 'equalto', 'native') | rejectattr('role') | map(attribute='name') | list) }}"
+  changed_when: false

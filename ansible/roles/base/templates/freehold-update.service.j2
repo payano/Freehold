@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible.
+[Unit]
+Description=Freehold: back up, then update container images
+Wants=network-online.target
+After=network-online.target user@{{ freehold_uid }}.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/freehold-host update
+TimeoutStartSec=6h

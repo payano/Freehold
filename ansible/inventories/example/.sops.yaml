@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copy to the root of the private inventory and put in your own age public keys.
+# One rule per customer, so a customer's file can only be opened by the keys listed for it.
+creation_rules:
+  - path_regex: customers/example/secrets\.sops\.yml$
+    age: AGE_PUBLIC_KEY_OF_THE_OPERATOR,AGE_PUBLIC_KEY_OF_THE_RECOVERY_KEY
