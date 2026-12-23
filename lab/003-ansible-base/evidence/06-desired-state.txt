@@ -1,0 +1,69 @@
+    state: services.proxy.settings: acme_email: 'not an address' does not match '^[^
+    state: services.proxy.settings: acme_email: 'not an address' does not match '^[^
+PASS refused, and beta1 was not contacted: a setting that breaks its schema
+    state: services.whoamii: no such service definition
+    state: services.whoamii: no such service definition
+PASS refused, and beta1 was not contacted: an unknown service
+    state: services.openssh: is part of every host and cannot be switched off
+    state: services.openssh: is part of every host and cannot be switched off
+PASS refused, and beta1 was not contacted: switching off a native base component
+    state: services.proxy: host 'alfa1' is not in group customer_beta
+    nstate: services.whoami: host 'alfa1' is not in group customer_beta
+    nstate: services.node-exporter: host 'alfa1' is not in group customer_beta
+    state: services.proxy: host 'alfa1' is not in group customer_beta
+    state: services.whoami: host 'alfa1' is not in group customer_beta
+    state: services.node-exporter: host 'alfa1' is not in group customer_beta
+PASS refused, and beta1 was not contacted: another customer's host
+# a value that looks like a template is data
+    TASK [Everything on the host is healthy] ***************************************
+    ok: [beta1]
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=57   changed=3    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
+PASS apply it (expected: ok)
+    Name: {{ lookup('pipe', 'touch /work/pwned') }} %h $HOME 'q'
+PASS the text arrives unchanged (expected: ok)
+PASS and was not executed (expected: fail)
+# switch whoami off and on
+    Hostname: c9e1ce3310a6
+PASS it answers before (expected: ok)
+    TASK [Everything on the host is healthy] ***************************************
+    ok: [beta1]
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=59   changed=7    unreachable=0    failed=0    skipped=8    rescued=0    ignored=0   
+PASS off (expected: ok)
+    curl: (28) Connection timed out after 10002 milliseconds
+PASS the route is gone (expected: fail)
+PASS the container is gone (expected: fail)
+    beta1                      : ok=50   changed=0    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+PASS a second run changes nothing (expected: ok)
+    TASK [Everything on the host is healthy] ***************************************
+    ok: [beta1]
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=58   changed=8    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
+PASS on again (expected: ok)
+PASS it answers (expected: ok)
+PASS the proxy was not restarted (expected: ok)
+# the proxy itself off and on (its sockets must be released)
+    TASK [Everything on the host is healthy] ***************************************
+    ok: [beta1]
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=63   changed=14   unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+PASS everything off (expected: ok)
+PASS nothing listens on the proxy's ports (expected: fail)
+    inactive
+PASS the optional native component is stopped (expected: fail)
+PASS and its firewall port closed (expected: fail)
+PASS the proxy's volume is kept (expected: ok)
+    TASK [Everything on the host is healthy] ***************************************
+    ok: [beta1]
+    
+    PLAY RECAP *********************************************************************
+    beta1                      : ok=63   changed=23   unreachable=0    failed=0    skipped=11   rescued=0    ignored=0   
+PASS everything on (expected: ok)
+PASS it answers (expected: ok)
+    beta1                      : ok=57   changed=0    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
+PASS a second run changes nothing (expected: ok)

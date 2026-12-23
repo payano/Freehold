@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: "Read what was deployed ({{ stack_old }})"
+  ansible.builtin.slurp:
+    src: "{{ freehold_etc }}/services/{{ stack_old }}.json"
+  register: stack_old_file
+
+- name: "Remember it ({{ stack_old }})"
+  ansible.builtin.set_fact:
+    stack_old_def: "{{ stack_old_file.content | b64decode | from_json }}"
+
+- name: "Stop the native component ({{ stack_old }})"
+  when: stack_old_def.kind == 'native'
+  ansible.builtin.systemd_service:
+    name: "{{ stack_old_def.health_check.unit }}"
+    state: stopped
+    enabled: false
+
+- name: "Release its sockets ({{ stack_old }})"
+  when: stack_old_def.socket_activated | default(false)
+  ansible.builtin.include_tasks: release-socket.yml
+  vars:
+    stack_socket: "{{ stack_old_def }}"
+
+- name: "Stop its containers ({{ stack_old }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.systemd_service:
+    name: "{{ item }}.service"
+    scope: user
+    state: stopped
+  loop: "{{ stack_old_def.containers | default([]) | map(attribute='name') | reverse }}"
+
+- name: "Delete its files ({{ stack_old }})"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ [freehold_quadlet_dir ~ '/' ~ stack_old, freehold_etc ~ '/' ~ stack_old,
+    '/etc/systemd/user/freehold-' ~ stack_old ~ '.socket', '/etc/systemd/user/sockets.target.wants/freehold-' ~ stack_old ~ '.socket']
+    + (stack_old_def.containers | default([]) | map(attribute='name') | map('regex_replace', '^(.*)$', freehold_etc ~ '/env/\\1.env')) }}"
+
+- name: "Forget its units ({{ stack_old }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+
+- name: "Drop its rollback images ({{ stack_old }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.command:
+    argv: [podman, image, rm, --ignore, "localhost/rollback/{{ item.name }}:previous", "localhost/rollback/{{ item.name }}:running"]
+    chdir: /
+  loop: "{{ stack_old_def.containers | default([]) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+
+# Last, so an interrupted removal is picked up by the next run.
+- name: "Delete its definition ({{ stack_old }})"
+  ansible.builtin.file:
+    path: "{{ freehold_etc }}/services/{{ stack_old }}.json"
+    state: absent

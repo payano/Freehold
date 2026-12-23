@@ -1,0 +1,7 @@
+sha256:e6cf60eaaa715182705c17f6394c70a5e0adf953003f5422ef8e6170313a6608
+beta1 6.12.122+deb13-cloud-amd64 13.8
+alfa1 6.12.122+deb13-cloud-amd64 13.8
+ansible [core 2.22.1]
+sops 3.13.3
+1.2.1
+Python 3.13.5

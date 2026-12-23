@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: nftables
+title: Host firewall
+kind: native
+version: debian-13
+required: true
+packages: [nftables]
+settings: {}
+health_check: {unit: nftables.service}
+backup: {stateless: true}

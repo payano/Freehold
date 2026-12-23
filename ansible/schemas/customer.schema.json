@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "SPDX-License-Identifier: GPL-3.0-or-later",
+  "title": "Freehold desired state for one customer (customers/NAME/state.yml)",
+  "type": "object",
+  "required": ["customer", "domain", "services"],
+  "additionalProperties": false,
+  "properties": {
+    "customer": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,30}$"},
+    "domain": {"type": "string", "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z][a-z0-9-]*$"},
+    "services": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["enabled"],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "hosts": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+          "version": {"type": "string"},
+          "auto_update": {"description": "false pauses automatic updates; true needs a definition that allows them", "type": "boolean"},
+          "rollback": {"description": "Containers to run from the local :previous image. Pauses automatic updates of the service.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+          "settings": {"type": "object"},
+          "secrets": {"description": "Slot in the definition -> name in secrets.sops.yml. Never a value.", "type": "object", "additionalProperties": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}}
+        }
+      }
+    }
+  }
+}

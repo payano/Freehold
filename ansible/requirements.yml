@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+collections:
+  - name: ansible.posix
+    version: 2.1.0
+  - name: community.sops
+    version: 2.5.2
+  - name: containers.podman
+    version: 1.21.2

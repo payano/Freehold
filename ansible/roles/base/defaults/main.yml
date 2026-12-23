@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+base_subid_line: "{{ freehold_user }}:{{ freehold_subid_start }}:{{ freehold_subid_count }}"
+# When the update job runs. Spread over an hour so hosts do not all pull at once.
+base_update_time: "*-*-* 03:00:00"

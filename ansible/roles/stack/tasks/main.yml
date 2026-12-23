@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Deploy one service with containers. Input: service (resolved by freehold_state.py).
+- name: "Values of the secrets ({{ service.name }})"
+  when: service.secrets | length > 0
+  delegate_to: localhost
+  become: false
+  no_log: true
+  ansible.builtin.set_fact:
+    stack_secret_values: "{{ lookup('community.sops.sops', freehold_customer_dir ~ '/secrets.sops.yml') | from_yaml }}"
+
+- name: "Definition for the host tool ({{ service.name }})"
+  ansible.builtin.copy:
+    content: "{{ service | to_nice_json }}\n"
+    dest: "{{ freehold_etc }}/services/{{ service.name }}.json"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "Rolled-back images exist ({{ service.name }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.command:
+    argv: [podman, image, exists, "{{ item.image }}"]
+    chdir: /
+  loop: "{{ service.containers | selectattr('rolled_back') }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+
+- name: "Podman secrets ({{ service.name }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  no_log: true
+  containers.podman.podman_secret:
+    name: "{{ item.key }}"
+    data: "{{ stack_secret_values[item.value] }}"
+  loop: "{{ service.secrets | dict2items }}"
+  register: stack_secrets
+
+- name: "Unit directory ({{ service.name }})"
+  ansible.builtin.file:
+    path: "{{ freehold_quadlet_dir }}/{{ service.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Internal network ({{ service.name }})"
+  when: service.containers | selectattr('on_own_network') | length > 0
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      [Network]
+      NetworkName={{ service.name }}-internal
+    dest: "{{ freehold_quadlet_dir }}/{{ service.name }}/{{ service.name }}-internal.network"
+    owner: root
+    group: root
+    mode: "0644"
+  register: stack_network
+
+# A file, not Environment= lines: Podman reads it literally, so no value can
+# break out into the unit file.
+- name: "Environment files ({{ service.name }})"
+  ansible.builtin.template:
+    src: container.env.j2
+    dest: "{{ freehold_etc }}/env/{{ item.name }}.env"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ service.containers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: stack_env
+
+- name: "Container units ({{ service.name }})"
+  ansible.builtin.template:
+    src: container.container.j2
+    dest: "{{ freehold_quadlet_dir }}/{{ service.name }}/{{ item.name }}.container"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ service.containers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: stack_units
+
+- name: "Start, or restart what changed ({{ service.name }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}.service"
+    scope: user
+    state: >-
+      {{ 'restarted' if stack_units.results[stack_index] is changed or stack_env.results[stack_index] is changed
+         or stack_secrets is changed else 'started' }}
+    daemon_reload: "{{ stack_index == 0 and (stack_units is changed or stack_network is changed) }}"
+  loop: "{{ service.containers }}"
+  loop_control:
+    label: "{{ item.name }}"
+    index_var: stack_index
+
+# Otherwise the faulty image would start again, from local storage, when the
+# rollback is lifted. Without the name, a fresh one is fetched then. Only after
+# the restart: until then the failing container retries and would fetch it again.
+- name: "Forget the image that was rolled back from ({{ service.name }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.command:
+    argv: [podman, untag, "{{ item.published_image }}", "{{ item.published_image }}"]
+    chdir: /
+  loop: "{{ service.containers | selectattr('rolled_back') }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: stack_untag
+  changed_when: stack_untag.rc == 0
+  failed_when: stack_untag.rc != 0 and 'image not known' not in stack_untag.stderr
+
+- name: "Healthy, and within the platform rules ({{ service.name }})"
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-host, "{{ item }}", "{{ service.name }}"]
+  loop: [health, audit]
+  changed_when: false

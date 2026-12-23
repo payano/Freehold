@@ -1,0 +1,90 @@
+# beta1 had two more accounts before Ansible ran:
+anna:100000:65536
+bo:165536:65536
+debian:231072:65536
+    uid=5000(freehold) gid=5000(freehold) groups=5000(freehold)
+    freehold:400000:65536
+    freehold:400000:65536
+PASS same UID, GID and subordinate ranges on both hosts (expected: ok)
+             1     400000      65536
+PASS Podman really uses the range (expected: ok)
+    400069:400069 /home/freehold/.local/share/containers/storage/volumes/pgdemo-db/_data/PG_VERSION
+PASS a volume file is owned from the fixed range (expected: ok)
+    This account is currently not available.
+PASS the account cannot log in (expected: fail)
+    masked
+PASS alfa1: podman-auto-update.timer is off for root (expected: fail)
+    masked
+PASS alfa1: podman-auto-update.timer is off for the service account (expected: fail)
+    enabled
+    active
+PASS alfa1: freehold-update.timer is on (expected: ok)
+    chrony: ok
+    nftables: ok
+    openssh: ok
+    pgdemo: ok
+    podman: ok
+    proxy: ok
+    unattended-upgrades: ok
+    whoami: ok
+PASS alfa1: all services healthy (expected: ok)
+    chrony: ok
+    nftables: ok
+    openssh: ok
+    pgdemo: ok
+    podman: ok
+    proxy: ok
+    unattended-upgrades: ok
+    whoami: ok
+PASS alfa1: containers within the platform rules (expected: ok)
+    masked
+PASS beta1: podman-auto-update.timer is off for root (expected: fail)
+    masked
+PASS beta1: podman-auto-update.timer is off for the service account (expected: fail)
+    enabled
+    active
+PASS beta1: freehold-update.timer is on (expected: ok)
+    chrony: ok
+    nftables: ok
+    node-exporter: ok
+    openssh: ok
+    podman: ok
+    proxy: ok
+    unattended-upgrades: ok
+    whoami: ok
+PASS beta1: all services healthy (expected: ok)
+    chrony: ok
+    nftables: ok
+    node-exporter: ok
+    openssh: ok
+    podman: ok
+    proxy: ok
+    unattended-upgrades: ok
+    whoami: ok
+PASS beta1: containers within the platform rules (expected: ok)
+    1
+PASS the audit is not blind: Podman's default tmpfs has tmpcopyup (expected: ok)
+    X-Forwarded-For: 10.79.0.1
+PASS whoami.alfa.lab.test: verified certificate, real client address (expected: ok)
+    X-Forwarded-For: 10.79.0.1
+PASS whoami.beta.lab.test: verified certificate, real client address (expected: ok)
+    curl: (28) Connection timed out after 3002 milliseconds
+PASS the proxy's high port is closed from outside (expected: fail)
+    4
+PASS firewall survives a manual load (expected: ok)
+    sh: 1: cannot create /etc/containers/systemd/users/5000/whoami/whoami-app.container: Permission denied
+PASS the service account cannot change its own units (expected: fail)
+# podman auto-update has no option to leave a container out:
+Options:
+      --authfile string   Path to the authentication file. Use REGISTRY_AUTH_FILE environment variable to override
+      --dry-run           Check for pending updates
+      --format string     Change the output format to JSON or a Go template
+      --rollback          Rollback to previous image if update fails (default true)
+      --tls-verify        Require HTTPS and verify certificates when contacting registries (default true)
+
+# secrets
+    pgdemo-database: ENC[AES256_GCM
+PASS encrypted in the inventory, name readable (expected: ok)
+PASS the value is in no definition, unit or log on the host (expected: ok)
+PASS the container has it as a file (expected: ok)
+PASS the container does not have it in its environment (expected: fail)

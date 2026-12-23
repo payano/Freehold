@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Replaced by freehold-update.timer. Masked, so neither a package update nor the
+# service account can bring it back.
+- name: Podman's own update timer is off, for root and for every user
+  ansible.builtin.file:
+    src: /dev/null
+    dest: "{{ item }}/podman-auto-update.timer"
+    state: link
+    force: true
+  loop: [/etc/systemd/system, /etc/systemd/user]
+  register: base_podman_timer
+
+- name: Stop the system timer if the package started it
+  ansible.builtin.systemd_service:
+    name: podman-auto-update.timer
+    state: stopped
+    daemon_reload: "{{ base_podman_timer is changed }}"
+
+# Rootless units wait up to 90 s for this target if nothing pulls it in (spike #4, finding 7).
+- name: Reach network-online.target at boot
+  ansible.builtin.file:
+    src: /usr/lib/systemd/system/network-online.target
+    dest: /etc/systemd/system/multi-user.target.wants/network-online.target
+    state: link
+
+- name: Reach network-online.target now
+  ansible.builtin.systemd_service:
+    name: network-online.target
+    state: started
+
+- name: Directories for definitions and units
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ freehold_etc }}"
+    - "{{ freehold_etc }}/services"
+    - "{{ freehold_etc }}/env"
+    - "{{ freehold_quadlet_dir }}"
+
+- name: Keep the service account's user manager running without a login
+  ansible.builtin.command: loginctl enable-linger {{ freehold_user }}
+  args:
+    creates: /var/lib/systemd/linger/{{ freehold_user }}
+
+- name: Network between the proxy and the services it routes to
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      [Network]
+      NetworkName=proxy
+    dest: "{{ freehold_quadlet_dir }}/proxy.network"
+    owner: root
+    group: root
+    mode: "0644"

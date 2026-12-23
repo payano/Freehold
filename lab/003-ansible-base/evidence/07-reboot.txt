@@ -1,0 +1,24 @@
+PASS alfa1 answers (expected: ok)
+    chrony: ok
+    nftables: ok
+    openssh: ok
+    pgdemo: ok
+    podman: ok
+    proxy: ok
+    unattended-upgrades: ok
+    whoami: ok
+PASS alfa1: all services healthy (expected: ok)
+    up 15 s
+PASS whoami.alfa.lab.test answers (expected: ok)
+PASS beta1 answers (expected: ok)
+    chrony: ok
+    nftables: ok
+    node-exporter: ok
+    openssh: ok
+    podman: ok
+    proxy: ok
+    unattended-upgrades: ok
+    whoami: ok
+PASS beta1: all services healthy (expected: ok)
+    up 16 s
+PASS whoami.beta.lab.test answers (expected: ok)

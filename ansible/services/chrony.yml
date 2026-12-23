@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: chrony
+title: Time synchronisation
+kind: native
+version: debian-13
+required: true
+packages: [chrony]
+settings: {}
+health_check: {unit: chrony.service}
+backup: {stateless: true}

@@ -1,0 +1,252 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Freehold host tool. Installed by Ansible, run as root.
+
+  freehold-host health [SERVICE...]   run the health checks (all services by default)
+  freehold-host audit [SERVICE...]    check running containers against the platform rules
+  freehold-host update                the daily image update job (freehold-update.timer)
+
+It reads what Ansible wrote: /etc/freehold/host.json and one definition per
+service in /etc/freehold/services/. Alerts go to the journal with priority "err"
+and the text "ALERT", and the last update result is in
+/var/lib/freehold/update-status.json.
+"""
+import datetime
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ETC = Path("/etc/freehold")
+STATUS = Path("/var/lib/freehold/update-status.json")
+LOCK = Path("/run/freehold-update.lock")
+TIMEOUT = 1800
+
+
+def run(args, timeout=TIMEOUT):
+    """Return (exit code, stdout, last line of stderr)."""
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, cwd="/", check=False)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return 1, "", str(err)
+    lines = r.stderr.strip().splitlines()
+    return r.returncode, r.stdout.strip(), lines[-1] if lines else ""
+
+
+class Host:
+    def __init__(self, etc=ETC, runner=run):
+        self.config = json.loads((etc / "host.json").read_text())
+        self.services = {p.stem: json.loads(p.read_text()) for p in sorted((etc / "services").glob("*.json"))}
+        self.run = runner
+
+    def as_user(self, *args, timeout=TIMEOUT):
+        user, uid = self.config["user"], self.config["uid"]
+        # A clean environment: an image can read Podman's variables (CVE-2026-57231).
+        return self.run(["runuser", "-u", user, "--", "env", "-i", "PATH=/usr/bin:/bin", f"HOME=/home/{user}",
+                         f"XDG_RUNTIME_DIR=/run/user/{uid}", *args], timeout)
+
+    def podman(self, *args, timeout=TIMEOUT):
+        return self.as_user("podman", *args, timeout=timeout)
+
+    # -- health ---------------------------------------------------------------
+
+    def check_once(self, service):
+        """Return an empty string when healthy, otherwise the reason."""
+        check, name = service["health_check"], service["name"]
+        if service["kind"] == "native":
+            rc, out, _ = self.run(["systemctl", "is-active", check["unit"]])
+            return "" if rc == 0 else f"{check['unit']} is {out or 'unknown'}"
+        for c in service["containers"]:
+            rc, out, _ = self.as_user("systemctl", "--user", "is-active", f"{c['name']}.service")
+            if rc:
+                return f"{c['name']}.service is {out or 'unknown'}"
+        if "exec" in check:
+            rc, out, err = self.podman("exec", f"{name}-{check['exec']['container']}", *check["exec"]["command"], timeout=30)
+            return "" if rc == 0 else f"health command failed: {err or out}"
+        http = check["http"]
+        container = f"{name}-{http['container']}"
+        rc, out, err = self.podman("inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", container)
+        if rc or not out.split():
+            return f"no address for {container}: {err}"
+        url = f"http://{out.split()[0]}:{http['port']}{http['path']}"
+        rc, _, err = self.podman("unshare", "--rootless-netns", "curl", "-fsS", "-m", "10", "-o", "/dev/null", url, timeout=30)
+        return "" if rc == 0 else f"{url}: {err}"
+
+    def health(self, service, wait=60):
+        deadline = time.monotonic() + wait
+        while True:
+            reason = self.check_once(service)
+            if not reason or time.monotonic() >= deadline:
+                return reason
+            time.sleep(2)
+
+    # -- audit ----------------------------------------------------------------
+
+    def audit(self, service):
+        found = []
+        for c in service.get("containers", []):
+            rc, out, err = self.podman("inspect", c["name"])
+            if rc:
+                found.append(f"{c['name']}: {err}")
+                continue
+            info = json.loads(out)[0]
+            rc, oci, err = self.as_user("cat", info["OCIConfigPath"])
+            if rc:
+                found.append(f"{c['name']}: cannot read the OCI configuration: {err}")
+                continue
+            spec = json.loads(oci)
+            # CVE-2026-133553 needs a tmpfs with tmpcopyup, which Podman adds by default.
+            found += [f"{c['name']}: {m['destination']} is mounted with tmpcopyup"
+                      for m in spec["mounts"] if "tmpcopyup" in m.get("options", [])]
+            if not spec["process"].get("noNewPrivileges"):
+                found.append(f"{c['name']}: may gain new privileges")
+            if info["HostConfig"]["Privileged"]:
+                found.append(f"{c['name']}: is privileged")
+            extra = set(spec["process"].get("capabilities", {}).get("bounding", []))
+            extra -= {f"CAP_{x}" for x in c["capabilities"]}
+            if extra:
+                found.append(f"{c['name']}: has undeclared capabilities {sorted(extra)}")
+            # A VOLUME in the image that the definition misses would hold data nobody backs up.
+            found += [f"{c['name']}: {m['Destination']} is an anonymous volume; declare it"
+                      for m in info["Mounts"] if m["Type"] == "volume" and re.fullmatch(r"[0-9a-f]{64}", m["Name"])]
+        return found
+
+    # -- update ---------------------------------------------------------------
+
+    def image_id(self, ref):
+        rc, out, _ = self.podman("image", "inspect", "--format", "{{.Id}}", ref)
+        return out if rc == 0 else ""
+
+    def running_id(self, container):
+        rc, out, _ = self.podman("container", "inspect", "--format", "{{.Image}}", container)
+        return out if rc == 0 else ""
+
+    def keep_previous(self, container):
+        """If the image changed since it was tagged :running, that image becomes :previous."""
+        tag = f"localhost/rollback/{container}"
+        old = self.image_id(f"{tag}:running")
+        if not old:
+            return True
+        if old != self.running_id(container) and self.podman("tag", old, f"{tag}:previous")[0]:
+            return False
+        return self.podman("untag", f"{tag}:running", f"{tag}:running")[0] == 0
+
+    def update_service(self, service):
+        """Return (changed, problem)."""
+        changed, problem = [], ""
+        for c in service["containers"]:
+            old = self.running_id(c["name"])
+            # Tag first: pulling moves the name, and then nothing else keeps the old image.
+            if not old or self.podman("tag", old, f"localhost/rollback/{c['name']}:running")[0]:
+                problem = f"cannot tag the running image of {c['name']}"
+                break
+            rc, _, err = self.podman("pull", "-q", c["image"])
+            if rc:
+                problem = f"cannot pull {c['image']}: {err}"
+                break
+            if self.image_id(c["image"]) != old:
+                changed.append(c["name"])
+        if changed and not problem:
+            rc, _, err = self.as_user("systemctl", "--user", "restart", *[f"{x}.service" for x in changed])
+            if rc:
+                problem = f"restart failed: {err}"
+        elif changed:
+            # Pulled but not restarted. Leave the :running tags: if a reboot starts the
+            # new image, the next run still knows the old one.
+            return changed, problem
+        for c in service["containers"]:
+            if not self.keep_previous(c["name"]):
+                problem = problem or f"cannot keep the previous image of {c['name']}"
+        if changed and not problem:
+            problem = self.health(service)
+        return changed, problem
+
+    def update(self):
+        report, failed = {}, []
+
+        def note(name, result, detail="", alert=False):
+            report[name] = {"result": result, "detail": detail}
+            line = f"{name}: {result}" + (f" ({detail})" if detail else "")
+            print(f"<3>ALERT {line}" if alert else line, flush=True)
+            if alert:
+                failed.append(name)
+
+        stacks = [s for s in self.services.values() if s["kind"] == "container"]
+        # The validator already refuses this; check again where the harm would be done.
+        for s in [s for s in stacks if s["auto_update"] and not (s.get("health_check") and s.get("backup"))]:
+            note(s["name"], "skipped", "automatic updates need a health check and a backup", alert=True)
+            stacks.remove(s)
+        for s in stacks:
+            if s["auto_update"] and not all([self.keep_previous(c["name"]) for c in s["containers"]]):
+                note(s["name"], "skipped", "cannot finish the previous run", alert=True)
+        healthy = []
+        for s in [s for s in stacks if s["name"] not in failed]:
+            reason = self.health(s, wait=20)
+            if reason:
+                note(s["name"], "skipped", f"unhealthy before the update: {reason}", alert=True)
+            else:
+                healthy.append(s)
+        wanted = [s for s in healthy if s["auto_update"]]
+        broken = []
+        for s in healthy if wanted else []:
+            if not s["backup"].get("stateless"):
+                rc, _, err = self.run([self.config["backup_command"], s["name"]])
+                if rc:
+                    note(s["name"], "backup failed", err, alert=True)
+                    broken.append(s["name"])
+        for s in healthy:
+            if s["name"] in broken:
+                continue
+            if not s["auto_update"]:
+                note(s["name"], "not updated automatically")
+            elif broken:
+                note(s["name"], "not updated", "a backup failed, so nothing is updated")
+            else:
+                changed, problem = self.update_service(s)
+                if problem:
+                    note(s["name"], "update failed", problem, alert=True)
+                else:
+                    note(s["name"], "updated" if changed else "up to date", ", ".join(changed))
+        if not failed:
+            self.podman("image", "prune", "-f")
+        return report, failed
+
+
+def main(argv):
+    if not argv or argv[0] not in ("health", "audit", "update"):
+        print(__doc__)
+        return 2
+    host = Host()
+    if argv[0] == "update":
+        with open(LOCK, "w", encoding="utf-8") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("<3>ALERT update: another run is still going")
+                return 1
+            report, failed = host.update()
+        STATUS.parent.mkdir(parents=True, exist_ok=True)
+        tmp = STATUS.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"finished": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                                   "ok": not failed, "services": report}, indent=2) + "\n")
+        os.replace(tmp, STATUS)
+        return 1 if failed else 0
+    unknown = [n for n in argv[1:] if n not in host.services]
+    if unknown:
+        print(f"no such service on this host: {', '.join(unknown)}")
+        return 2
+    rc = 0
+    for name in argv[1:] or host.services:
+        service = host.services[name]
+        found = host.audit(service) if argv[0] == "audit" else [x for x in [host.health(service)] if x]
+        print(f"{name}: " + ("ok" if not found else "; ".join(found)))
+        rc = rc or (1 if found else 0)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,49 @@
+test_auto_update_without_backup_or_health_check_is_refused (test_host.UpdateTest.test_auto_update_without_backup_or_health_check_is_refused) ... ok
+test_failed_backup_stops_every_update (test_host.UpdateTest.test_failed_backup_stops_every_update) ... ok
+test_faulty_image_never_replaces_the_last_good_one (test_host.UpdateTest.test_faulty_image_never_replaces_the_last_good_one) ... ok
+test_half_pulled_stack_remembers_the_old_image (test_host.UpdateTest.test_half_pulled_stack_remembers_the_old_image) ... ok
+test_interrupted_run_is_finished (test_host.UpdateTest.test_interrupted_run_is_finished) ... ok
+test_manual_stack_is_left_alone (test_host.UpdateTest.test_manual_stack_is_left_alone) ... ok
+test_nothing_new_keeps_the_older_previous (test_host.UpdateTest.test_nothing_new_keeps_the_older_previous) ... ok
+test_unhealthy_stack_is_skipped_and_others_continue (test_host.UpdateTest.test_unhealthy_stack_is_skipped_and_others_continue) ... ok
+test_update_keeps_the_old_image (test_host.UpdateTest.test_update_keeps_the_old_image) ... ok
+test_a_service_that_is_off_is_checked_too (test_state.StateTest.test_a_service_that_is_off_is_checked_too) ... ok
+test_auto_update_needs_backup_and_health_check (test_state.StateTest.test_auto_update_needs_backup_and_health_check) ... ok
+test_customer_can_pause_auto_update (test_state.StateTest.test_customer_can_pause_auto_update) ... ok
+test_customer_cannot_force_auto_update (test_state.StateTest.test_customer_cannot_force_auto_update) ... ok
+test_customer_must_match_the_group (test_state.StateTest.test_customer_must_match_the_group) ... ok
+test_every_volume_needs_a_backup (test_state.StateTest.test_every_volume_needs_a_backup) ... ok
+test_placement (test_state.StateTest.test_placement) ... ok
+test_rollback_uses_previous_and_pauses_updates (test_state.StateTest.test_rollback_uses_previous_and_pauses_updates) ... ok
+test_route_needs_the_proxy (test_state.StateTest.test_route_needs_the_proxy) ... ok
+test_secret_cannot_be_a_setting (test_state.StateTest.test_secret_cannot_be_a_setting) ... ok
+test_secrets_are_references (test_state.StateTest.test_secrets_are_references) ... ok
+test_secrets_file_must_be_encrypted (test_state.StateTest.test_secrets_file_must_be_encrypted) ... ok
+test_settings (test_state.StateTest.test_settings) ... ok
+test_shipped_definitions (test_state.StateTest.test_shipped_definitions) ... ok
+test_unknown_service_and_duplicate_key (test_state.StateTest.test_unknown_service_and_duplicate_key) ... ok
+test_valid_state (test_state.StateTest.test_valid_state) ... ok
+test_version_must_be_reviewed (test_state.StateTest.test_version_must_be_reviewed) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.431s
+
+OK
+7 service definitions are valid
+/opt/venv/lib/python3.13/site-packages/ansible/_internal/_ssh/_ssh_agent.py:17: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Validate the desired state] **********************************************
+
+TASK [The host belongs to exactly one customer] ********************************
+ok: [example-host1 -> localhost]
+
+TASK [Resolve the desired state] ***********************************************
+ok: [example-host1 -> localhost]
+
+TASK [Keep this host's part] ***************************************************
+ok: [example-host1]
+
+PLAY RECAP *********************************************************************
+example-host1              : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

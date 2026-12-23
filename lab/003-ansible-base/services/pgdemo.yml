@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lab only: an application with a database, whose image tag the tests can move.
+name: pgdemo
+title: Demo application with a database
+kind: container
+version: "17"
+supported_versions: ["17"]
+auto_update: true
+settings:
+  greeting:
+    type: string
+    description: Free text, to test that no value can break out of the configuration
+    default: hello
+secrets:
+  db-password: PostgreSQL superuser password
+containers:
+  db:
+    image: registry.lab.test:5000/pg:{version}
+    env: {POSTGRES_PASSWORD_FILE: /run/secrets/db-password}
+    secrets: [db-password]
+    volumes: {db: /var/lib/postgresql/data}
+    tmpfs: [/tmp, /var/run/postgresql]
+    capabilities: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  app:
+    image: docker.io/traefik/whoami:v1.11.0
+    env: {WHOAMI_NAME: "{setting.greeting}"}
+    capabilities: [NET_BIND_SERVICE]
+    depends_on: [db]
+route: {container: app, port: 80}
+health_check:
+  exec: {container: db, command: [pg_isready, -q, -h, 127.0.0.1, -U, postgres]}
+backup:
+  dumps:
+    - {container: db, command: [pg_dumpall, -U, postgres], covers: db}

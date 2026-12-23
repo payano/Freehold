@@ -1,0 +1,37 @@
+#!/usr/sbin/nft -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible, from the 'ports' in the service definitions.
+{% set ports = freehold_services | map(attribute='ports') | flatten %}
+flush ruleset
+
+table inet freehold {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid drop
+		iifname "lo" accept
+		meta l4proto { icmp, ipv6-icmp } accept
+		udp sport 547 udp dport 546 ip6 saddr fe80::/10 accept comment "DHCPv6 replies"
+{% for p in ports %}
+{% if p.redirect_to is defined %}
+		{{ p.protocol }} dport {{ p.redirect_to }} ct status dnat ct original proto-dst {{ p.port }} accept
+{% else %}
+		{{ p.protocol }} dport {{ p.port }} accept
+{% endif %}
+{% endfor %}
+	}
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+{% if ports | selectattr('redirect_to', 'defined') | list %}
+	# Rootless services cannot bind low ports. Only traffic to this host is redirected.
+{% for chain, hook in [('prerouting', 'prerouting'), ('output', 'output')] %}
+	chain {{ chain }} {
+		type nat hook {{ hook }} priority dstnat; policy accept;
+{% for p in ports | selectattr('redirect_to', 'defined') %}
+		fib daddr type local {{ p.protocol }} dport {{ p.port }} redirect to :{{ p.redirect_to }}
+{% endfor %}
+	}
+{% endfor %}
+{% endif %}
+}

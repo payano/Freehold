@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Caddy: the generic stack role, plus its configuration and listening sockets.
+- name: Proxy configuration directory
+  ansible.builtin.file:
+    path: "{{ freehold_etc }}/proxy"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Root certificate of a private ACME server
+  ansible.builtin.copy:
+    content: "{{ service.settings.acme_ca_pem }}"
+    dest: "{{ freehold_etc }}/proxy/acme-root.pem"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Caddyfile with a route per service
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ freehold_etc }}/proxy/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render it to JSON
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.command:
+    argv: [podman, run, --rm, --network, none, -v, "{{ freehold_etc }}/proxy:/etc/caddy:ro", "{{ service.containers[0].image }}",
+           caddy, adapt, --config, /etc/caddy/Caddyfile]
+    chdir: /
+  register: proxy_json
+  changed_when: false
+
+- name: Configuration Caddy runs from
+  ansible.builtin.copy:
+    content: "{{ proxy_json.stdout | caddy_solver_bind }}"
+    dest: "{{ freehold_etc }}/proxy/caddy.json"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Caddy
+
+# systemd owns the listening sockets, so Caddy sees the real client address
+# (spike #4, finding 3). ConditionUser: /etc/systemd/user applies to every user.
+- name: Socket unit
+  ansible.builtin.template:
+    src: freehold-proxy.socket.j2
+    dest: /etc/systemd/user/freehold-proxy.socket
+    owner: root
+    group: root
+    mode: "0644"
+  register: proxy_socket
+
+- name: Socket starts at boot
+  ansible.builtin.file:
+    src: /etc/systemd/user/freehold-proxy.socket
+    dest: /etc/systemd/user/sockets.target.wants/freehold-proxy.socket
+    state: link
+
+# Not a handler: the ports must be free before the container starts below.
+- name: A changed socket unit takes effect  # noqa: no-handler
+  when: proxy_socket is changed
+  ansible.builtin.include_role:
+    name: stack
+    tasks_from: release-socket
+  vars:
+    stack_socket: "{{ service }}"
+
+- name: Proxy container
+  ansible.builtin.include_role:
+    name: stack
+
+- name: Load changed routes before old services are removed
+  ansible.builtin.meta: flush_handlers

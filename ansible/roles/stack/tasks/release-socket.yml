@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Stop a socket-activated service so that its ports are really free.
+# Input: stack_socket (a service definition).
+- name: "Stop socket and containers ({{ stack_socket.name }})"
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.command:
+    argv: "{{ ['systemctl', '--user', 'stop', 'freehold-' ~ stack_socket.name ~ '.socket']
+      + (stack_socket.containers | map(attribute='name') | map('regex_replace', '$', '.service')) }}"
+  register: stack_released
+  changed_when: stack_released.rc == 0
+  # 5: the units do not exist yet (first deployment)
+  failed_when: stack_released.rc not in [0, 5]
+
+# aardvark-dns before 2.1.0 (Debian 13 has 1.14) inherits the listening sockets
+# and keeps the ports bound (spike #4, finding 6). The network reload starts it
+# again, so the other containers keep their name resolution.
+- name: End aardvark-dns, which still holds the ports
+  ansible.builtin.command:
+    argv: [pkill, -u, "{{ freehold_user }}", -x, aardvark-dns]
+  register: stack_aardvark
+  changed_when: stack_aardvark.rc == 0
+  failed_when: stack_aardvark.rc > 1
+
+- name: Start it again for the other containers
+  when: stack_aardvark.rc == 0
+  become: true
+  become_user: "{{ freehold_user }}"
+  environment: "{{ freehold_user_env }}"
+  ansible.builtin.command:
+    argv: [podman, network, reload, --all]
+    chdir: /
+  changed_when: true

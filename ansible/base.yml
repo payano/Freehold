@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Validate, then bring every host to the common base. Safe to run alone.
+- name: Validate
+  ansible.builtin.import_playbook: validate.yml
+
+- name: Base
+  hosts: all
+  become: true
+  roles:
+    - role: base

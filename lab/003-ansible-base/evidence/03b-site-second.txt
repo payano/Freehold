@@ -1,0 +1,244 @@
+/opt/venv/lib/python3.13/site-packages/ansible/_internal/_ssh/_ssh_agent.py:17: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Validate the desired state] **********************************************
+
+TASK [The host belongs to exactly one customer] ********************************
+ok: [beta1 -> localhost]
+
+TASK [Resolve the desired state] ***********************************************
+ok: [beta1 -> localhost]
+
+TASK [Keep this host's part] ***************************************************
+ok: [beta1]
+
+PLAY [Base] ********************************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [beta1]
+
+TASK [base : Only Debian 13 is supported (decision 5)] *************************
+ok: [beta1]
+
+TASK [base : Read existing accounts and subordinate ranges] ********************
+ok: [beta1] => (item=/etc/passwd)
+ok: [beta1] => (item=/etc/group)
+ok: [beta1] => (item=/etc/subuid)
+ok: [beta1] => (item=/etc/subgid)
+
+TASK [base : The fixed IDs are free, or already the service account's] *********
+ok: [beta1]
+
+TASK [base : Fixed subordinate ID ranges] **************************************
+ok: [beta1] => (item=/etc/subuid)
+ok: [beta1] => (item=/etc/subgid)
+
+TASK [base : Group] ************************************************************
+ok: [beta1]
+
+TASK [base : Account without password or login shell] **************************
+ok: [beta1]
+
+TASK [base : Read the ranges back] *********************************************
+ok: [beta1]
+
+TASK [base : The account has exactly the fixed ranges] *************************
+ok: [beta1]
+
+TASK [base : Packages] *********************************************************
+ok: [beta1]
+
+TASK [base : SSH accepts keys only] ********************************************
+ok: [beta1]
+
+TASK [base : Daily security updates] *******************************************
+ok: [beta1]
+
+TASK [base : Firewall] *********************************************************
+ok: [beta1]
+
+TASK [base : Ports below 1024 stay reserved for root (the kernel default, pinned)] ***
+[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+[DEPRECATION WARNING]: The `ansible.module_utils.six` module is deprecated. This feature will be removed from ansible-core version 2.24. Use the Python standard library equivalent instead.
+[DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+ok: [beta1]
+
+TASK [base : Native components run now and at boot] ****************************
+ok: [beta1] => (item=chrony)
+ok: [beta1] => (item=nftables)
+ok: [beta1] => (item=node-exporter)
+ok: [beta1] => (item=openssh)
+ok: [beta1] => (item=unattended-upgrades)
+
+TASK [base : Podman's own update timer is off, for root and for every user] ****
+ok: [beta1] => (item=/etc/systemd/system)
+ok: [beta1] => (item=/etc/systemd/user)
+
+TASK [base : Stop the system timer if the package started it] ******************
+ok: [beta1]
+
+TASK [base : Reach network-online.target at boot] ******************************
+ok: [beta1]
+
+TASK [base : Reach network-online.target now] **********************************
+ok: [beta1]
+
+TASK [base : Directories for definitions and units] ****************************
+ok: [beta1] => (item=/etc/freehold)
+ok: [beta1] => (item=/etc/freehold/services)
+ok: [beta1] => (item=/etc/freehold/env)
+ok: [beta1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Keep the service account's user manager running without a login] ***
+ok: [beta1]
+
+TASK [base : Network between the proxy and the services it routes to] **********
+ok: [beta1]
+
+TASK [base : Host tool] ********************************************************
+ok: [beta1]
+
+TASK [base : Host tool configuration] ******************************************
+ok: [beta1]
+
+TASK [base : Definitions of native components] *********************************
+ok: [beta1] => (item=chrony)
+ok: [beta1] => (item=nftables)
+ok: [beta1] => (item=node-exporter)
+ok: [beta1] => (item=openssh)
+ok: [beta1] => (item=podman)
+ok: [beta1] => (item=unattended-upgrades)
+
+TASK [base : Update job] *******************************************************
+ok: [beta1] => (item=freehold-update.service)
+ok: [beta1] => (item=freehold-update.timer)
+
+TASK [base : Update timer] *****************************************************
+ok: [beta1]
+
+TASK [base : Apply changed configuration now] **********************************
+
+TASK [base : Native components are healthy] ************************************
+ok: [beta1]
+
+PLAY [Services] ****************************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [beta1]
+
+TASK [Native components with a role, then containers, the proxy last] **********
+included: stack for beta1 => (item=whoami)
+included: proxy for beta1 => (item=proxy)
+
+TASK [stack : Values of the secrets (whoami)] **********************************
+skipping: [beta1]
+
+TASK [stack : Definition for the host tool (whoami)] ***************************
+ok: [beta1]
+
+TASK [stack : Rolled-back images exist (whoami)] *******************************
+skipping: [beta1]
+
+TASK [stack : Podman secrets (whoami)] *****************************************
+skipping: [beta1]
+
+TASK [stack : Unit directory (whoami)] *****************************************
+ok: [beta1]
+
+TASK [stack : Internal network (whoami)] ***************************************
+skipping: [beta1]
+
+TASK [stack : Environment files (whoami)] **************************************
+ok: [beta1] => (item=whoami-app)
+
+TASK [stack : Container units (whoami)] ****************************************
+ok: [beta1] => (item=whoami-app)
+
+TASK [stack : Start, or restart what changed (whoami)] *************************
+ok: [beta1] => (item=whoami-app)
+
+TASK [stack : Forget the image that was rolled back from (whoami)] *************
+skipping: [beta1]
+
+TASK [stack : Healthy, and within the platform rules (whoami)] *****************
+ok: [beta1] => (item=health)
+ok: [beta1] => (item=audit)
+
+TASK [proxy : Proxy configuration directory] ***********************************
+ok: [beta1]
+
+TASK [proxy : Root certificate of a private ACME server] ***********************
+ok: [beta1]
+
+TASK [proxy : Caddyfile with a route per service] ******************************
+ok: [beta1]
+
+TASK [proxy : Render it to JSON] ***********************************************
+ok: [beta1]
+
+TASK [proxy : Configuration Caddy runs from] ***********************************
+ok: [beta1]
+
+TASK [proxy : Socket unit] *****************************************************
+ok: [beta1]
+
+TASK [proxy : Socket starts at boot] *******************************************
+ok: [beta1]
+
+TASK [A changed socket unit takes effect] **************************************
+skipping: [beta1]
+
+TASK [Proxy container] *********************************************************
+included: stack for beta1
+
+TASK [stack : Values of the secrets (proxy)] ***********************************
+skipping: [beta1]
+
+TASK [stack : Definition for the host tool (proxy)] ****************************
+ok: [beta1]
+
+TASK [stack : Rolled-back images exist (proxy)] ********************************
+skipping: [beta1]
+
+TASK [stack : Podman secrets (proxy)] ******************************************
+skipping: [beta1]
+
+TASK [stack : Unit directory (proxy)] ******************************************
+ok: [beta1]
+
+TASK [stack : Internal network (proxy)] ****************************************
+skipping: [beta1]
+
+TASK [stack : Environment files (proxy)] ***************************************
+ok: [beta1] => (item=proxy-caddy)
+
+TASK [stack : Container units (proxy)] *****************************************
+ok: [beta1] => (item=proxy-caddy)
+
+TASK [stack : Start, or restart what changed (proxy)] **************************
+ok: [beta1] => (item=proxy-caddy)
+
+TASK [stack : Forget the image that was rolled back from (proxy)] **************
+skipping: [beta1]
+
+TASK [stack : Healthy, and within the platform rules (proxy)] ******************
+ok: [beta1] => (item=health)
+ok: [beta1] => (item=audit)
+
+TASK [proxy : Load changed routes before old services are removed] *************
+
+TASK [Remove services that are switched off] ***********************************
+included: stack for beta1
+
+TASK [stack : Services deployed on this host] **********************************
+ok: [beta1]
+
+TASK [stack : Remove] **********************************************************
+skipping: [beta1]
+
+TASK [Everything on the host is healthy] ***************************************
+ok: [beta1]
+
+PLAY RECAP *********************************************************************
+beta1                      : ok=57   changed=0    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
+

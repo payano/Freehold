@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Host tool
+  ansible.builtin.copy:
+    src: freehold-host
+    dest: /usr/local/sbin/freehold-host
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Host tool configuration
+  ansible.builtin.copy:
+    content: "{{ {'user': freehold_user, 'uid': freehold_uid, 'backup_command': freehold_backup_command} | to_nice_json }}\n"
+    dest: "{{ freehold_etc }}/host.json"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Definitions of native components
+  ansible.builtin.copy:
+    content: "{{ item | to_nice_json }}\n"
+    dest: "{{ freehold_etc }}/services/{{ item.name }}.json"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ freehold_services | selectattr('kind', 'equalto', 'native') }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Update job
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [freehold-update.service, freehold-update.timer]
+  register: base_update_units
+
+- name: Update timer
+  ansible.builtin.systemd_service:
+    name: freehold-update.timer
+    state: "{{ 'restarted' if base_update_units is changed else 'started' }}"
+    enabled: true
+    daemon_reload: "{{ base_update_units is changed }}"

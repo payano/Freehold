@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "SPDX-License-Identifier: GPL-3.0-or-later",
+  "title": "Freehold service definition (ansible/services/NAME.yml)",
+  "type": "object",
+  "required": ["name", "title", "kind", "version", "settings", "health_check", "backup"],
+  "properties": {
+    "name": {"$ref": "#/$defs/name"},
+    "title": {"type": "string", "minLength": 3},
+    "kind": {"enum": ["native", "container"]},
+    "version": {"type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z._-]*$"},
+    "role": {"description": "Ansible role that deploys the service, when the generic one is not enough", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "ports": {
+      "description": "Ports opened in the host firewall. redirect_to: the unprivileged port a rootless service really listens on.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["port", "protocol"],
+        "properties": {
+          "port": {"$ref": "#/$defs/port"},
+          "protocol": {"enum": ["tcp", "udp"]},
+          "redirect_to": {"type": "integer", "minimum": 1024, "maximum": 65535}
+        },
+        "additionalProperties": false
+      }
+    },
+    "settings": {
+      "description": "JSON Schema properties for the settings a customer may change. Values never hold secrets.",
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type", "description"],
+        "properties": {"type": {"enum": ["string", "integer", "boolean"]}}
+      }
+    },
+    "health_check": {"type": "object"},
+    "backup": {"type": "object"}
+  },
+  "if": {"properties": {"kind": {"const": "container"}}},
+  "then": {
+    "required": ["supported_versions", "auto_update", "containers"],
+    "properties": {
+      "name": true, "title": true, "kind": true, "version": true, "role": true, "ports": true, "settings": true,
+      "supported_versions": {
+        "description": "Reviewed versions a customer may be pinned to, so upgrades can be rolled out one customer at a time",
+        "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}
+      },
+      "auto_update": {"type": "boolean"},
+      "multi_host": {"description": "May run on several hosts of one customer", "type": "boolean"},
+      "socket_activated": {"description": "systemd owns the listening sockets on the redirect_to ports", "type": "boolean"},
+      "secrets": {
+        "description": "Secrets the service needs: slot name -> what it is",
+        "type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"type": "string", "minLength": 3}
+      },
+      "route": {
+        "type": "object", "required": ["container", "port"],
+        "properties": {"container": {"$ref": "#/$defs/name"}, "port": {"$ref": "#/$defs/port"}},
+        "additionalProperties": false
+      },
+      "containers": {
+        "type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/name"},
+        "additionalProperties": {"$ref": "#/$defs/container"}
+      },
+      "health_check": {
+        "type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": false,
+        "properties": {
+          "http": {
+            "type": "object", "required": ["container", "port", "path"], "additionalProperties": false,
+            "properties": {
+              "container": {"$ref": "#/$defs/name"}, "port": {"$ref": "#/$defs/port"},
+              "path": {"type": "string", "pattern": "^/[^\\s]*$"}
+            }
+          },
+          "exec": {
+            "type": "object", "required": ["container", "command"], "additionalProperties": false,
+            "properties": {"container": {"$ref": "#/$defs/name"}, "command": {"$ref": "#/$defs/command"}}
+          }
+        }
+      },
+      "backup": {
+        "oneOf": [
+          {"$ref": "#/$defs/stateless"},
+          {
+            "type": "object", "minProperties": 1, "additionalProperties": false,
+            "properties": {
+              "volumes": {"type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+              "dumps": {
+                "description": "Database dumps written to stdout. covers: the volume that is backed up this way instead of as files.",
+                "type": "array",
+                "items": {
+                  "type": "object", "required": ["container", "command", "covers"], "additionalProperties": false,
+                  "properties": {
+                    "container": {"$ref": "#/$defs/name"}, "command": {"$ref": "#/$defs/command"}, "covers": {"$ref": "#/$defs/name"}
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "else": {
+    "required": ["packages", "required"],
+    "properties": {
+      "name": true, "title": true, "kind": true, "role": true, "ports": true, "settings": true,
+      "version": {"description": "Native components follow the Debian release", "const": "debian-13"},
+      "packages": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.+-]+$"}},
+      "required": {"description": "Part of every host; cannot be switched off", "type": "boolean"},
+      "health_check": {
+        "type": "object", "required": ["unit"], "additionalProperties": false,
+        "properties": {"unit": {"type": "string", "pattern": "^[a-zA-Z0-9@._-]+\\.(service|timer|socket)$"}}
+      },
+      "backup": {
+        "oneOf": [
+          {"$ref": "#/$defs/stateless"},
+          {
+            "type": "object", "required": ["paths"], "additionalProperties": false,
+            "properties": {"paths": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^/"}}}
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$"},
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "command": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "stateless": {
+      "type": "object", "required": ["stateless"], "additionalProperties": false,
+      "properties": {"stateless": {"const": true}}
+    },
+    "container": {
+      "type": "object", "required": ["image"], "additionalProperties": false,
+      "properties": {
+        "image": {"description": "Full registry name; {version} is replaced", "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+:[A-Za-z0-9._{}-]+$"},
+        "command": {"$ref": "#/$defs/command"},
+        "env": {"type": "object", "propertyNames": {"pattern": "^[A-Z_][A-Z0-9_]*$"}, "additionalProperties": {"type": "string"}},
+        "secrets": {"description": "Slots mounted as files in /run/secrets/", "type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true},
+        "volumes": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"type": "string", "pattern": "^/[^\\s:]+$"}},
+        "config_mount": {"description": "Where /etc/freehold/SERVICE is mounted read-only", "type": "string", "pattern": "^/[^\\s:]+$"},
+        "tmpfs": {"type": "array", "items": {"type": "string", "pattern": "^/[^\\s:]+$"}},
+        "capabilities": {"description": "Added back after all are dropped", "type": "array", "items": {"type": "string", "pattern": "^[A-Z_]+$"}},
+        "writable_root": {"description": "Only for images that cannot run read-only", "type": "boolean"},
+        "depends_on": {"type": "array", "items": {"$ref": "#/$defs/name"}}
+      }
+    }
+  }
+}

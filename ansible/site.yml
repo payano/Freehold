@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Everything, for every customer: ansible-playbook -i INVENTORY/hosts.yml site.yml [--limit customer_NAME]
+- name: Base
+  ansible.builtin.import_playbook: base.yml
+
+- name: Services
+  hosts: all
+  become: true
+  tasks:
+    # Native components without a role of their own are complete after the base.
+    - name: Native components with a role, then containers, the proxy last
+      ansible.builtin.include_role:
+        name: "{{ service.role | default('stack', true) }}"
+      loop: "{{ (freehold_services | selectattr('kind', 'equalto', 'native') | selectattr('role'))
+        + (freehold_services | selectattr('kind', 'equalto', 'container')) }}"
+      loop_control:
+        loop_var: service
+        label: "{{ service.name }}"
+
+    - name: Remove services that are switched off
+      ansible.builtin.include_role:
+        name: stack
+        tasks_from: remove
+
+    - name: Everything on the host is healthy
+      ansible.builtin.command: /usr/local/sbin/freehold-host health
+      changed_when: false

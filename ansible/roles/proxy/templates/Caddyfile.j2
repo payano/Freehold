@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible.
+{
+	email {{ service.settings.acme_email }}
+	cert_issuer acme {
+		dir {{ service.settings.acme_directory }}
+{% if service.settings.acme_ca_pem %}
+		trusted_roots /etc/caddy/acme-root.pem
+{% endif %}
+		disable_tlsalpn_challenge
+	}
+	auto_https disable_redirects
+	# A TCP socket from systemd cannot carry HTTP/3.
+	servers {
+		protocols h1 h2
+	}
+}
+
+http:// {
+	bind fd/3
+	redir https://{host}{uri} 308
+}
+{% for s in freehold_services | selectattr('route', 'defined') %}
+
+{{ s.route.fqdn }} {
+	bind fd/4
+	reverse_proxy {{ s.route.upstream }}
+}
+{% endfor %}

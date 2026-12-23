@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible: {{ service.title }}, version {{ service.version }}.
+[Unit]
+Description=Freehold {{ service.name }}: {{ item.key }}
+{% for dep in item.depends_on %}
+Requires={{ dep }}.service
+After={{ dep }}.service
+{% endfor %}
+{% if service.socket_activated %}
+Requires=freehold-{{ service.name }}.socket
+After=freehold-{{ service.name }}.socket
+{% endif %}
+
+[Container]
+ContainerName={{ item.name }}
+Image={{ item.image }}
+{% if item.rolled_back %}
+Pull=never
+{% endif %}
+{% if item.on_proxy_network %}
+Network=proxy.network
+{% endif %}
+{% if item.on_own_network %}
+Network={{ service.name }}-internal.network
+{% endif %}
+EnvironmentFile={{ freehold_etc }}/env/{{ item.name }}.env
+{% for v in item.volumes %}
+Volume={{ v.name }}:{{ v.path }}
+{% endfor %}
+{% if item.config_mount %}
+Volume={{ freehold_etc }}/{{ service.name }}:{{ item.config_mount }}:ro
+{% endif %}
+{% for s in item.secrets %}
+Secret={{ s.name }},target={{ s.target }}
+{% endfor %}
+DropCapability=ALL
+{% for cap in item.capabilities %}
+AddCapability={{ cap }}
+{% endfor %}
+NoNewPrivileges=true
+ReadOnly={{ item.read_only | lower }}
+# Podman's own tmpfs mounts use tmpcopyup, which CVE-2026-133553 needs.
+ReadOnlyTmpfs=false
+{% for path in item.tmpfs %}
+Tmpfs={{ path }}:notmpcopyup
+{% endfor %}
+{% if item.command %}
+Exec={{ item.command | map('to_json') | join(' ') }}
+{% endif %}
+
+[Service]
+Restart=always
+# Slower than systemd's start limit, so a failing service keeps retrying.
+RestartSec=5
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=default.target
