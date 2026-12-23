@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Definitions of native components
+  ansible.builtin.copy:
+    content: "{{ item | to_nice_json }}\n"
+    dest: "{{ freehold_etc }}/services/{{ item.name }}.json"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ freehold_services | selectattr('kind', 'equalto', 'native') }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Update job
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [freehold-update.service, freehold-update.timer]
+
+- name: Update timer starts at boot
+  ansible.builtin.systemd_service:
+    name: freehold-update.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Update timer follows its files
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/freehold-host, activate, update-timer, /etc/systemd/system/freehold-update.service,
+           /etc/systemd/system/freehold-update.timer, --, systemctl, restart, freehold-update.timer]
+  register: base_update_timer
+  changed_when: base_update_timer.stdout is match('changed')

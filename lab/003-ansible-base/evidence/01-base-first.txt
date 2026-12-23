@@ -1,0 +1,130 @@
+/opt/venv/lib/python3.13/site-packages/ansible/_internal/_ssh/_ssh_agent.py:17: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Validate the desired state] **********************************************
+
+TASK [The host belongs to exactly one customer] ********************************
+ok: [alfa1 -> localhost]
+
+TASK [Resolve the desired state] ***********************************************
+ok: [alfa1 -> localhost]
+
+TASK [Keep this host's part] ***************************************************
+ok: [alfa1]
+
+PLAY [Base] ********************************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [alfa1]
+
+TASK [base : Only Debian 13 is supported (decision 5)] *************************
+ok: [alfa1]
+
+TASK [base : Read existing accounts and subordinate ranges] ********************
+ok: [alfa1] => (item=/etc/passwd)
+ok: [alfa1] => (item=/etc/group)
+ok: [alfa1] => (item=/etc/subuid)
+ok: [alfa1] => (item=/etc/subgid)
+
+TASK [base : The fixed IDs are free, or already the service account's] *********
+ok: [alfa1]
+
+TASK [base : Fixed subordinate ID ranges] **************************************
+[WARNING]: Module remote_tmp /root/.ansible/tmp did not exist and was created with a mode of 0700, this may cause issues when running as another user. To avoid this, create the remote_tmp dir with the correct permissions manually
+changed: [alfa1] => (item=/etc/subuid)
+changed: [alfa1] => (item=/etc/subgid)
+
+TASK [base : Group] ************************************************************
+changed: [alfa1]
+
+TASK [base : Account without password or login shell] **************************
+changed: [alfa1]
+
+TASK [base : Read the ranges back] *********************************************
+ok: [alfa1]
+
+TASK [base : The account has exactly the fixed ranges] *************************
+ok: [alfa1]
+
+TASK [base : Packages] *********************************************************
+changed: [alfa1]
+
+TASK [base : Directories for definitions and units] ****************************
+changed: [alfa1] => (item=/etc/freehold)
+changed: [alfa1] => (item=/etc/freehold/services)
+changed: [alfa1] => (item=/etc/freehold/env)
+changed: [alfa1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Host tool] ********************************************************
+changed: [alfa1]
+
+TASK [base : Host tool configuration] ******************************************
+changed: [alfa1]
+
+TASK [base : SSH accepts keys only] ********************************************
+changed: [alfa1]
+
+TASK [base : Daily security updates] *******************************************
+ok: [alfa1]
+
+TASK [base : Firewall] *********************************************************
+changed: [alfa1]
+
+TASK [base : Ports below 1024 stay reserved for root (the kernel default, pinned)] ***
+[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+[DEPRECATION WARNING]: The `ansible.module_utils.six` module is deprecated. This feature will be removed from ansible-core version 2.24. Use the Python standard library equivalent instead.
+[DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+changed: [alfa1]
+
+TASK [base : Native components run now and at boot] ****************************
+ok: [alfa1] => (item=chrony)
+changed: [alfa1] => (item=nftables)
+ok: [alfa1] => (item=openssh)
+ok: [alfa1] => (item=unattended-upgrades)
+
+TASK [base : SSH and the firewall follow their files] **************************
+changed: [alfa1] => (item=ssh)
+changed: [alfa1] => (item=nftables)
+
+TASK [base : Podman's own update timer is off, for root and for every user] ****
+changed: [alfa1] => (item=/etc/systemd/system)
+changed: [alfa1] => (item=/etc/systemd/user)
+
+TASK [base : Stop the system timer if the package started it] ******************
+ok: [alfa1]
+
+TASK [base : Reach network-online.target at boot] ******************************
+changed: [alfa1]
+
+TASK [base : Reach network-online.target now] **********************************
+ok: [alfa1]
+
+TASK [base : Keep the service account's user manager running without a login] ***
+changed: [alfa1]
+
+TASK [base : Network between the proxy and the services it routes to] **********
+changed: [alfa1]
+
+TASK [base : Definitions of native components] *********************************
+changed: [alfa1] => (item=chrony)
+changed: [alfa1] => (item=nftables)
+changed: [alfa1] => (item=openssh)
+changed: [alfa1] => (item=podman)
+changed: [alfa1] => (item=unattended-upgrades)
+
+TASK [base : Update job] *******************************************************
+changed: [alfa1] => (item=freehold-update.service)
+changed: [alfa1] => (item=freehold-update.timer)
+
+TASK [base : Update timer starts at boot] **************************************
+changed: [alfa1]
+
+TASK [base : Update timer follows its files] ***********************************
+changed: [alfa1]
+
+TASK [base : Native components are healthy] ************************************
+ok: [alfa1]
+
+PLAY RECAP *********************************************************************
+alfa1                      : ok=33   changed=20   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

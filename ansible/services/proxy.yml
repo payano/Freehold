@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: proxy
+title: Reverse proxy and certificates (Caddy)
+kind: container
+role: proxy
+# Exact version, never updated automatically: the role changes Caddy's rendered
+# configuration (plugins/filter/caddy.py), which must be tested with each version.
+version: 2.11.9
+supported_versions: [2.11.9]
+auto_update: false
+multi_host: true
+socket_activated: true
+ports:
+  - {port: 80, protocol: tcp, redirect_to: 8080}
+  - {port: 443, protocol: tcp, redirect_to: 8443}
+settings:
+  acme_email:
+    type: string
+    description: Address the certificate authority may contact
+    pattern: '^[^\s{}"@]+@[^\s{}"@]+$'
+  acme_directory:
+    type: string
+    description: ACME server that issues the certificates
+    pattern: '^https://[^\s{}"]+$'
+    default: https://acme-v02.api.letsencrypt.org/directory
+  acme_ca_pem:
+    type: string
+    description: Root certificate (PEM) of a private ACME server; empty for a public one
+    default: ""
+containers:
+  caddy:
+    image: docker.io/library/caddy:{version}-alpine
+    command: [caddy, run, --config, /etc/caddy/caddy.json]
+    config_mount: /etc/caddy
+    volumes: {data: /data}
+    tmpfs: [/config, /tmp]
+    # The binary carries this file capability and does not start without it.
+    capabilities: [NET_BIND_SERVICE]
+health_check:
+  exec: {container: caddy, command: [wget, -q, -O, /dev/null, "http://127.0.0.1:2019/config/"]}
+backup:
+  volumes: [data]

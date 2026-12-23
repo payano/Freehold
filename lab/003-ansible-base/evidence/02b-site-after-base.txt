@@ -1,0 +1,296 @@
+/opt/venv/lib/python3.13/site-packages/ansible/_internal/_ssh/_ssh_agent.py:17: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Validate the desired state] **********************************************
+
+TASK [The host belongs to exactly one customer] ********************************
+ok: [alfa1 -> localhost]
+
+TASK [Resolve the desired state] ***********************************************
+ok: [alfa1 -> localhost]
+
+TASK [Keep this host's part] ***************************************************
+ok: [alfa1]
+
+PLAY [Base] ********************************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [alfa1]
+
+TASK [base : Only Debian 13 is supported (decision 5)] *************************
+ok: [alfa1]
+
+TASK [base : Read existing accounts and subordinate ranges] ********************
+ok: [alfa1] => (item=/etc/passwd)
+ok: [alfa1] => (item=/etc/group)
+ok: [alfa1] => (item=/etc/subuid)
+ok: [alfa1] => (item=/etc/subgid)
+
+TASK [base : The fixed IDs are free, or already the service account's] *********
+ok: [alfa1]
+
+TASK [base : Fixed subordinate ID ranges] **************************************
+ok: [alfa1] => (item=/etc/subuid)
+ok: [alfa1] => (item=/etc/subgid)
+
+TASK [base : Group] ************************************************************
+ok: [alfa1]
+
+TASK [base : Account without password or login shell] **************************
+ok: [alfa1]
+
+TASK [base : Read the ranges back] *********************************************
+ok: [alfa1]
+
+TASK [base : The account has exactly the fixed ranges] *************************
+ok: [alfa1]
+
+TASK [base : Packages] *********************************************************
+ok: [alfa1]
+
+TASK [base : Directories for definitions and units] ****************************
+ok: [alfa1] => (item=/etc/freehold)
+ok: [alfa1] => (item=/etc/freehold/services)
+ok: [alfa1] => (item=/etc/freehold/env)
+ok: [alfa1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Host tool] ********************************************************
+ok: [alfa1]
+
+TASK [base : Host tool configuration] ******************************************
+ok: [alfa1]
+
+TASK [base : SSH accepts keys only] ********************************************
+ok: [alfa1]
+
+TASK [base : Daily security updates] *******************************************
+ok: [alfa1]
+
+TASK [base : Firewall] *********************************************************
+ok: [alfa1]
+
+TASK [base : Ports below 1024 stay reserved for root (the kernel default, pinned)] ***
+[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+[DEPRECATION WARNING]: The `ansible.module_utils.six` module is deprecated. This feature will be removed from ansible-core version 2.24. Use the Python standard library equivalent instead.
+[DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+ok: [alfa1]
+
+TASK [base : Native components run now and at boot] ****************************
+ok: [alfa1] => (item=chrony)
+ok: [alfa1] => (item=nftables)
+ok: [alfa1] => (item=openssh)
+ok: [alfa1] => (item=unattended-upgrades)
+
+TASK [base : SSH and the firewall follow their files] **************************
+ok: [alfa1] => (item=ssh)
+ok: [alfa1] => (item=nftables)
+
+TASK [base : Podman's own update timer is off, for root and for every user] ****
+ok: [alfa1] => (item=/etc/systemd/system)
+ok: [alfa1] => (item=/etc/systemd/user)
+
+TASK [base : Stop the system timer if the package started it] ******************
+ok: [alfa1]
+
+TASK [base : Reach network-online.target at boot] ******************************
+ok: [alfa1]
+
+TASK [base : Reach network-online.target now] **********************************
+ok: [alfa1]
+
+TASK [base : Keep the service account's user manager running without a login] ***
+ok: [alfa1]
+
+TASK [base : Network between the proxy and the services it routes to] **********
+ok: [alfa1]
+
+TASK [base : Definitions of native components] *********************************
+ok: [alfa1] => (item=chrony)
+ok: [alfa1] => (item=nftables)
+ok: [alfa1] => (item=openssh)
+ok: [alfa1] => (item=podman)
+ok: [alfa1] => (item=unattended-upgrades)
+
+TASK [base : Update job] *******************************************************
+ok: [alfa1] => (item=freehold-update.service)
+ok: [alfa1] => (item=freehold-update.timer)
+
+TASK [base : Update timer starts at boot] **************************************
+ok: [alfa1]
+
+TASK [base : Update timer follows its files] ***********************************
+ok: [alfa1]
+
+TASK [base : Native components are healthy] ************************************
+ok: [alfa1]
+
+PLAY [Services] ****************************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [alfa1]
+
+TASK [Native components with a role, then containers, the proxy last] **********
+included: stack for alfa1 => (item=pgdemo)
+included: stack for alfa1 => (item=pgtwo)
+included: stack for alfa1 => (item=whoami)
+included: proxy for alfa1 => (item=proxy)
+
+TASK [stack : Values of the secrets (pgdemo)] **********************************
+ok: [alfa1 -> localhost]
+
+TASK [stack : Definition for the host tool (pgdemo)] ***************************
+changed: [alfa1]
+
+TASK [stack : Podman secrets (pgdemo)] *****************************************
+[WARNING]: Module remote_tmp /home/freehold/.ansible/tmp did not exist and was created with a mode of 0700, this may cause issues when running as another user. To avoid this, create the remote_tmp dir with the correct permissions manually
+changed: [alfa1] => (item=(censored due to no_log))
+
+TASK [stack : Unit directory (pgdemo)] *****************************************
+changed: [alfa1]
+
+TASK [stack : Internal network (pgdemo)] ***************************************
+changed: [alfa1]
+
+TASK [stack : Environment files (pgdemo)] **************************************
+changed: [alfa1] => (item=pgdemo-db)
+changed: [alfa1] => (item=pgdemo-worker)
+changed: [alfa1] => (item=pgdemo-app)
+
+TASK [stack : Container units (pgdemo)] ****************************************
+changed: [alfa1] => (item=pgdemo-db)
+changed: [alfa1] => (item=pgdemo-worker)
+changed: [alfa1] => (item=pgdemo-app)
+
+TASK [stack : Run it as the files say (pgdemo)] ********************************
+changed: [alfa1]
+
+TASK [stack : Healthy, and within the platform rules (pgdemo)] *****************
+ok: [alfa1] => (item=health)
+ok: [alfa1] => (item=audit)
+
+TASK [stack : Values of the secrets (pgtwo)] ***********************************
+ok: [alfa1 -> localhost]
+
+TASK [stack : Definition for the host tool (pgtwo)] ****************************
+changed: [alfa1]
+
+TASK [stack : Podman secrets (pgtwo)] ******************************************
+changed: [alfa1] => (item=(censored due to no_log))
+
+TASK [stack : Unit directory (pgtwo)] ******************************************
+changed: [alfa1]
+
+TASK [stack : Internal network (pgtwo)] ****************************************
+changed: [alfa1]
+
+TASK [stack : Environment files (pgtwo)] ***************************************
+changed: [alfa1] => (item=pgtwo-db)
+
+TASK [stack : Container units (pgtwo)] *****************************************
+changed: [alfa1] => (item=pgtwo-db)
+
+TASK [stack : Run it as the files say (pgtwo)] *********************************
+changed: [alfa1]
+
+TASK [stack : Healthy, and within the platform rules (pgtwo)] ******************
+ok: [alfa1] => (item=health)
+ok: [alfa1] => (item=audit)
+
+TASK [stack : Values of the secrets (whoami)] **********************************
+skipping: [alfa1]
+
+TASK [stack : Definition for the host tool (whoami)] ***************************
+changed: [alfa1]
+
+TASK [stack : Podman secrets (whoami)] *****************************************
+skipping: [alfa1]
+
+TASK [stack : Unit directory (whoami)] *****************************************
+changed: [alfa1]
+
+TASK [stack : Internal network (whoami)] ***************************************
+skipping: [alfa1]
+
+TASK [stack : Environment files (whoami)] **************************************
+changed: [alfa1] => (item=whoami-app)
+
+TASK [stack : Container units (whoami)] ****************************************
+changed: [alfa1] => (item=whoami-app)
+
+TASK [stack : Run it as the files say (whoami)] ********************************
+changed: [alfa1]
+
+TASK [stack : Healthy, and within the platform rules (whoami)] *****************
+ok: [alfa1] => (item=health)
+ok: [alfa1] => (item=audit)
+
+TASK [proxy : Proxy configuration directory] ***********************************
+changed: [alfa1]
+
+TASK [proxy : Root certificate of a private ACME server] ***********************
+changed: [alfa1]
+
+TASK [proxy : Caddyfile with a route per service] ******************************
+changed: [alfa1]
+
+TASK [proxy : Render it to JSON] ***********************************************
+ok: [alfa1]
+
+TASK [proxy : Configuration Caddy runs from] ***********************************
+changed: [alfa1]
+
+TASK [proxy : Socket unit] *****************************************************
+changed: [alfa1]
+
+TASK [proxy : Socket starts at boot] *******************************************
+changed: [alfa1]
+
+TASK [Proxy container] *********************************************************
+included: stack for alfa1
+
+TASK [stack : Values of the secrets (proxy)] ***********************************
+skipping: [alfa1]
+
+TASK [stack : Definition for the host tool (proxy)] ****************************
+changed: [alfa1]
+
+TASK [stack : Podman secrets (proxy)] ******************************************
+skipping: [alfa1]
+
+TASK [stack : Unit directory (proxy)] ******************************************
+changed: [alfa1]
+
+TASK [stack : Internal network (proxy)] ****************************************
+skipping: [alfa1]
+
+TASK [stack : Environment files (proxy)] ***************************************
+changed: [alfa1] => (item=proxy-caddy)
+
+TASK [stack : Container units (proxy)] *****************************************
+changed: [alfa1] => (item=proxy-caddy)
+
+TASK [stack : Run it as the files say (proxy)] *********************************
+changed: [alfa1]
+
+TASK [stack : Healthy, and within the platform rules (proxy)] ******************
+ok: [alfa1] => (item=health)
+ok: [alfa1] => (item=audit)
+
+TASK [proxy : Load changed routes before old services are removed] *************
+changed: [alfa1]
+
+TASK [Remove services that are switched off] ***********************************
+included: stack for alfa1
+
+TASK [stack : Services deployed on this host] **********************************
+ok: [alfa1]
+
+TASK [stack : Remove] **********************************************************
+skipping: [alfa1]
+
+TASK [Everything on the host is healthy] ***************************************
+ok: [alfa1]
+
+PLAY RECAP *********************************************************************
+alfa1                      : ok=80   changed=31   unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+

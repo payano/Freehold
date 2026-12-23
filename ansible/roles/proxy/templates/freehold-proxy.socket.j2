@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Managed by Ansible. Caddy takes these as fd 3 (HTTP) and fd 4 (HTTPS), in this order.
+[Unit]
+Description=Freehold reverse proxy sockets
+ConditionUser={{ freehold_user }}
+
+[Socket]
+{% for p in service.ports | sort(attribute='port') %}
+ListenStream={{ p.redirect_to }}
+{% endfor %}
+Service=proxy-caddy.service
+
+[Install]
+WantedBy=sockets.target

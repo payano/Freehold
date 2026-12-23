@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The machine that runs Ansible, set up as ansible/README.md describes, plus what
+# the lab needs around it: QEMU, a registry and Pebble (a test ACME server).
+# Build context: the repository root.
+FROM docker.io/library/registry:2.8.3 AS registry
+FROM ghcr.io/letsencrypt/pebble:2.10.3 AS pebble
+FROM debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      qemu-system-x86 qemu-utils cloud-image-utils openssh-client openssl age skopeo \
+      iproute2 nftables dnsmasq-base curl ca-certificates procps python3 python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSLo /usr/local/bin/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64 \
+ && echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  /usr/local/bin/sops" | sha256sum -c \
+ && chmod 755 /usr/local/bin/sops
+COPY ansible/requirements.txt ansible/requirements.yml /opt/
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install -q -r /opt/requirements.txt \
+ && /opt/venv/bin/ansible-galaxy collection install -r /opt/requirements.yml -p /opt/collections
+COPY --from=registry /bin/registry /usr/local/bin/registry
+COPY --from=registry /etc/docker/registry/config.yml /etc/registry.yml
+COPY --from=pebble /app /usr/local/bin/pebble
+ENV PATH=/opt/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    ANSIBLE_COLLECTIONS_PATH=/opt/collections ANSIBLE_CONFIG=/repo/ansible/ansible.cfg \
+    ANSIBLE_HOST_KEY_CHECKING=False SOPS_AGE_KEY_FILE=/work/age.key
+COPY lab/003-ansible-base/runner/vms.sh /usr/local/bin/vms
+ENTRYPOINT ["/usr/local/bin/vms", "run"]

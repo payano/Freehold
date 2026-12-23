@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Desired state for one customer: plain data, checked against
+# schemas/customer.schema.json and the definitions in services/.
+customer: example
+domain: example.org
+services:
+  proxy:
+    enabled: true
+    hosts: [example-host1]
+    settings:
+      acme_email: admin@example.org
+  whoami:
+    enabled: true
+    hosts: [example-host1]

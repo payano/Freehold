@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Read existing accounts and subordinate ranges
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: [/etc/passwd, /etc/group, /etc/subuid, /etc/subgid]
+  register: base_ids
+
+# Changing the IDs of an account with data would make its volumes unreadable,
+# so a host that differs is stopped here instead of being "fixed".
+- name: The fixed IDs are free, or already the service account's
+  ansible.builtin.assert:
+    that:
+      - base_passwd | select('match', freehold_user ~ ':') | reject('search', '^[^:]*:[^:]*:' ~ freehold_uid ~ ':' ~ freehold_gid ~ ':') | length == 0
+      - base_passwd | reject('match', freehold_user ~ ':') | select('search', '^[^:]*:[^:]*:' ~ freehold_uid ~ ':') | length == 0
+      - base_group | reject('match', freehold_user ~ ':') | select('search', '^[^:]*:[^:]*:' ~ freehold_gid ~ ':') | length == 0
+      - base_ranges | select('match', freehold_user ~ ':') | reject('equalto', base_subid_line) | length == 0
+      - base_overlaps | length == 0
+    fail_msg: "Account or ID ranges on this host conflict with {{ base_subid_line }} (uid {{ freehold_uid }}). See ansible/README.md, 'Fixed IDs'."
+    quiet: true
+  vars:
+    base_passwd: "{{ (base_ids.results[0].content | b64decode).splitlines() }}"
+    base_group: "{{ (base_ids.results[1].content | b64decode).splitlines() }}"
+    base_ranges: "{{ (base_ids.results[2].content | b64decode).splitlines() + (base_ids.results[3].content | b64decode).splitlines() }}"
+    base_overlaps: >-
+      {%- set found = [] -%}
+      {%- for line in base_ranges if line and not line.startswith(freehold_user ~ ':') -%}
+      {%- set part = line.split(':') -%}
+      {%- if part[1] | int < freehold_subid_start + freehold_subid_count and part[1] | int + part[2] | int > freehold_subid_start -%}
+      {%- set _ = found.append(line) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+
+# Before the account: useradd then finds a range and does not add its own.
+- name: Fixed subordinate ID ranges
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    line: "{{ base_subid_line }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [/etc/subuid, /etc/subgid]
+
+- name: Group
+  ansible.builtin.group:
+    name: "{{ freehold_user }}"
+    gid: "{{ freehold_gid }}"
+
+- name: Account without password or login shell
+  ansible.builtin.user:
+    name: "{{ freehold_user }}"
+    comment: Freehold services
+    uid: "{{ freehold_uid }}"
+    group: "{{ freehold_user }}"
+    home: /home/{{ freehold_user }}
+    shell: /usr/sbin/nologin
+    password: "!"
+
+- name: Read the ranges back
+  ansible.builtin.command:
+    argv: [grep, -h, "^{{ freehold_user }}:", /etc/subuid, /etc/subgid]
+  register: base_ranges_now
+  changed_when: false
+
+- name: The account has exactly the fixed ranges
+  ansible.builtin.assert:
+    that: base_ranges_now.stdout_lines == [base_subid_line, base_subid_line]
+    quiet: true

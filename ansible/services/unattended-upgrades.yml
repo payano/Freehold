@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: unattended-upgrades
+title: Daily Debian security updates
+kind: native
+version: debian-13
+required: true
+packages: [unattended-upgrades]
+settings: {}
+health_check: {unit: apt-daily-upgrade.timer}
+backup: {stateless: true}

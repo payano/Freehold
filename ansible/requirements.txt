@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Python packages for the machine that runs Ansible. Python 3.13 or newer.
+ansible-core==2.22.1
+jsonschema==4.26.0
+PyYAML==6.0.3
