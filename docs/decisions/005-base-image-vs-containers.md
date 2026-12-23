@@ -111,6 +111,12 @@ To roll back, Ansible sets the container's image to `:previous` without `AutoUpd
 
 A stack may only use `AutoUpdate=registry` if its definition declares a backup and a health check. Otherwise its image is updated by hand. The lab tested the job for one container: a failed backup, a daily run without news, a daily run while rolled back, an interrupted job and a broken image (Evidence, block 3). #3 builds the job, #6 supplies the backup step, and #23 must test it with Nextcloud, which migrates its database at startup and refuses to start on data from a newer version.
 
+> **Note, 2026-12-23 (#3):** the update job was built differently in three details. The rules above still apply: back up first, a failed backup stops every update, keep the previous image, check health afterwards, and let a person decide on rollback. [Build #3](../builds/003-ansible-base.md) has the reasons and the tests.
+>
+> - **No `podman auto-update` and no `AutoUpdate=registry`.** The command cannot leave out one stack, and unhealthy stacks must be skipped. The job pulls and restarts per container instead. Whether a stack is updated automatically is set by `auto_update` in its definition, with the same condition: a declared backup and a health check. Without the label, CVE-2026-121885 (below) no longer has a way in through auto-update.
+> - **Each container runs from its own local name,** `localhost/freehold/<container>:current`. With the published name, updating one stack would also change what other stacks on the same image start next.
+> - **No `:running` tag.** It protected the old image while a pull moved the name the container ran from. A pull no longer does that. `localhost/rollback/<container>:previous` works as described.
+
 **Manual upgrades.** Changing the tag and going back worked for a PostgreSQL minor version with the data intact (Evidence, block 3). A PostgreSQL **major** version cannot be rolled back that way, or upgraded by changing the tag. It needs a dump and a load. The same caution applies to applications that migrate their database at startup, such as Nextcloud and Keycloak.
 
 ### Backup strategy
