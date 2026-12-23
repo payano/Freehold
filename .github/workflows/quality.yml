@@ -44,3 +44,11 @@ jobs:
       - name: Ansible
         run: |
           if [ -d ansible ]; then cd ansible && ansible-lint; else echo "No ansible/ directory yet."; fi
+      - name: Ansible unit tests
+        run: |
+          if [ ! -d ansible/tests ]; then echo "No ansible/tests/ directory yet."; exit 0; fi
+          # The versions the project pins. Not all of requirements.txt: ansible-core
+          # there needs a newer Python, and the unit tests do not use it.
+          grep -E '^(jsonschema|PyYAML)==' ansible/requirements.txt > /tmp/test-requirements.txt
+          pip install --quiet -r /tmp/test-requirements.txt
+          cd ansible && python -m unittest discover -s tests
