@@ -42,6 +42,14 @@ owner=$(stat -c %u:%g "$VOL/_data/PG_VERSION"); echo "owner inside the volume, s
 expect ok "cold volume backup by restic as root" R backup "$VOL"
 wipe() { as_svc podman volume rm -f db-data >/dev/null; test ! -e "$VOL"; }
 
+
+echo "# the same files on a host where the account got another subordinate ID range (user 'other')"
+grep -H . /etc/subuid
+cp -a "$VOL/_data" /srv/moved-volume
+in_userns() { (cd / && runuser -u "$1" -- env HOME="/home/$1" XDG_RUNTIME_DIR= podman unshare cat /srv/moved-volume/PG_VERSION); }
+expect ok "readable with the original range" in_userns freehold
+expect fail "readable with another range" in_userns other
+
 expect ok "wipe the volume" wipe
 as_svc podman volume create db-data >/dev/null
 expect ok "restore the volume" R restore latest --path "$VOL" --target /

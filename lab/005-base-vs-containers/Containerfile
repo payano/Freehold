@@ -9,4 +9,5 @@ RUN apt-get update \
  && systemctl mask samba-ad-dc smbd nmbd winbind \
  && ln -s /usr/lib/systemd/system/network-online.target /etc/systemd/system/multi-user.target.wants/ \
  && useradd --create-home --shell /bin/bash freehold \
+ && useradd --create-home --shell /bin/bash other \
  && mkdir -p /var/lib/systemd/linger && touch /var/lib/systemd/linger/freehold

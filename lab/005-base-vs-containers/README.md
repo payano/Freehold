@@ -13,7 +13,8 @@ KEEP=1 ./run.sh              # the same, but keep the lab container freehold-lab
 |---|---|
 | `tests/placement.sh` | WireGuard and root-owned backups work natively, not from a rootless container |
 | `tests/native-backup.sh` | restic backs up and restores a provisioned DC with SYSVOL ACLs intact |
-| `tests/container-backup.sh` | upgrade, rollback, dump and volume backup and restore of a containerised database |
+| `tests/container-backup.sh` | upgrade, rollback, dump and volume backup and restore of a containerised database, and why the subordinate ID range must be fixed |
+| `tests/auto-update.sh` | an automatic image update runs only after a backup, and is rolled back from a local tag |
 | `tests/runtime-failure.sh` | a native agent still reports when the container account is down |
 
 Each check prints `PASS` when the result matches the expectation, including checks that are expected to fail. `evidence/` holds the output quoted in the decision.

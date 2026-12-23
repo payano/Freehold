@@ -24,7 +24,7 @@ A component is native if it needs host privileges or must work when the containe
 
 - Pro: internet-facing applications never run as host root, and an escape lands as the `freehold` account.
 - Pro: the parts needed to recover a host do not depend on the part that may be broken.
-- Pro: the native list is short, and every component on it today is a Debian package patched by `unattended-upgrades`.
+- Pro: the native list is short, and every component on it is a Debian package patched by `unattended-upgrades`, except possibly the VPN client (#15).
 - Con: two ways to upgrade and back up, both of which must be documented and monitored.
 
 ### B. Everything in containers, including Samba, VPN, restic and the agent
@@ -91,12 +91,23 @@ This confirms the hypothesis, with three clarifications: the VPN is split into d
 
 | | Native | Containers |
 |---|---|---|
-| Security fixes | daily, `unattended-upgrades` from Debian's security archive | daily, `podman auto-update` within a pinned minor tag; Caddy is pinned exactly (#4) |
-| Major versions | with the Debian release, tested on a restored copy first | a reviewed change of the image tag in Ansible, one stack at a time, after a backup |
-| Rollback | `apt` downgrade (tested for Samba in #9), or restore | set the old tag and restart. **Only if the data format is unchanged**; otherwise restore the backup taken before the upgrade |
+| Security fixes | daily, `unattended-upgrades`. Samba and most C packages get fixes from the security archive; Podman and restic (Go) mostly wait for a Debian point release | daily, within a pinned minor tag, through the update job below; Caddy is pinned exactly (#4) |
+| Major versions | with the Debian release, tested on a restored copy first; run `samba-tool ntacl sysvolreset` after a major Samba upgrade or rollback (#9) | a reviewed change of the image tag in Ansible, one stack at a time, after a backup |
+| Rollback | one package within the same Debian release: `apt` downgrade (tested for Samba in #9). A Debian release upgrade: VM snapshot taken just before it with the host shut down, or a full restore; never an `apt` downgrade | manual upgrade: set the old tag. Automatic update: use the local rollback tag. **Both only if the data format is unchanged**; otherwise also restore the backup taken before the update |
 | Restarts | kernel updates need a planned reboot window | only the affected stack restarts |
 
-Changing the tag and going back worked for a PostgreSQL minor version with the data intact (Evidence, block 3). A PostgreSQL **major** version cannot be rolled back that way, or upgraded by changing the tag. It needs a dump and a load. The same caution applies to applications that migrate their database at startup, such as Nextcloud and Keycloak.
+**Automatic image updates.** Podman's own `podman-auto-update.timer` is not enough for services with data. The tag stays the same when its content changes, so there is no old tag to go back to. Its service also prunes unnamed images afterwards, nothing takes a backup first, and its default automatic rollback could start an old image on data that the new one has already migrated. Freehold therefore disables that timer, which changes the rule from #4, and runs one update job per host:
+
+1. Back up every stack. If a stack's backup fails, nothing is updated and #7 raises an alert.
+2. Give each running image a local tag, `localhost/rollback/<stack>:previous`. Tagged images survive `podman image prune`, and the rollback needs no registry.
+3. Run `podman auto-update --rollback=false`.
+4. Run each stack's health check. A failure raises an alert, and a person decides between rolling back the image only and restoring the data too.
+
+To roll back, Ansible sets the stack's image to the rollback tag without `AutoUpdate`, which also stops further updates until someone has fixed the cause. Recording the image digest instead was tried first and failed: an image can have several digests, and the recorded one was not the one the registry served.
+
+A stack may only use `AutoUpdate=registry` if its definition declares a backup and a health check. Otherwise its image is updated by hand. The lab tested the order, the stop on a failed backup and the rollback for one stack (Evidence, block 3). #3 builds the job, #6 supplies the backup step, and #23 must test it with Nextcloud, which migrates its database at startup and refuses to start on data from a newer version.
+
+**Manual upgrades.** Changing the tag and going back worked for a PostgreSQL minor version with the data intact (Evidence, block 3). A PostgreSQL **major** version cannot be rolled back that way, or upgraded by changing the tag. It needs a dump and a load. The same caution applies to applications that migrate their database at startup, such as Nextcloud and Keycloak.
 
 ### Backup strategy
 
@@ -105,10 +116,12 @@ The host's restic, running as root from systemd timers, backs up both kinds. No 
 | | Native | Containers |
 |---|---|---|
 | What | state directories, for example `/var/lib/samba` and `/etc/samba` | database dumps, plus the volumes holding files |
-| How it is consistent | the DC uses `samba-tool domain backup`, or a copy taken with Samba stopped (#8 picks one) | dump with the database's own tool, streamed to restic; files are copied with the application in maintenance mode or stopped |
-| Must be preserved | xattrs and ACLs, or Group Policy breaks silently (#9) | numeric owners, because files belong to subordinate UIDs |
+| How it is consistent | the DC uses `samba-tool domain backup`, or a copy taken with Samba stopped (#8 picks one) | dump with the database's own tool, streamed to restic; files are copied with the application in maintenance mode or stopped. Dump and files are taken in the same window, so they match |
+| Must be preserved | xattrs and ACLs, or Group Policy breaks silently (#9) | numeric owners, because files belong to subordinate UIDs. The new host must use the same ID range (below) |
 | Not backed up | packages (reinstalled by Ansible) | images and quadlet files (recreated by Ansible) |
 | Restore order | Ansible base, then state, then re-run the DC playbook | Ansible stack, then volume, or an empty database plus the dump |
+
+**The service account's IDs are fixed.** `useradd` hands out subordinate ID ranges in the order accounts are created, so `freehold` can get a different range on a new host. Restored volumes are then unreadable to their own containers (Evidence, block 3). Ansible must therefore set the UID and GID of `freehold`, and its ranges in `/etc/subuid` and `/etc/subgid`, to the same explicit values on every host, before Podman is first used. #3 implements this, and #6 must test a restore on a freshly built host.
 
 Never copy a running database's files. #6 implements this and #8 times a full DC restore.
 
@@ -121,8 +134,20 @@ On 2026-12-23 Debian 13's Podman had six open CVEs that are fixed in testing (pl
 3. **No secrets in the environment of the service account.** CVE-2026-57231 lets an image read variables from the Podman process. Secrets go through `podman secret`, as in the lab.
 4. **No `podman load` or `podman kube play` of files from outside the project** (CVE-2025-11395, CVE-2025-9566).
 5. **Someone watches.** #7 alerts on new open CVEs for Podman, crun, netavark and aardvark-dns, and each is assessed against this list.
+6. **A writable volume is shared only between containers of the same stack**, and tmpfs mounts in such a stack use `notmpcopyup` (see CVE-2026-133553 below). This includes the tmpfs mounts that `ReadOnly=true` adds by itself: set `ReadOnlyTmpfs=false` and list them explicitly.
 
-These conditions do not cover everything. An image we trust can be compromised at its source, and CVE-2026-121885 would then let it restart other services of the `freehold` account through auto-update.
+The five crun CVEs:
+
+| CVE | Assessment for Freehold |
+|---|---|
+| CVE-2026-133553 | **Applies, and has no fix in any Debian release yet.** See below |
+| CVE-2026-88264, CVE-2026-88265 | not exposed: they need a container without its own `/dev` mount, and Podman mounts one |
+| CVE-2026-47766 | not exposed, for the same reason |
+| CVE-2026-30892 | `exec` with user `1` runs as the container's root. Only our own scripts use `exec`: they must not pass `--user 1` |
+
+**CVE-2026-133553** needs no malicious image. A compromised container that shares a writable volume with a container being created can make crun copy image files onto host files. A stack where an application and its background worker share a volume, as Nextcloud's usually do, fits that description. Rootless operation limits the files to those the `freehold` account can write, but that includes the other stacks' data and quadlet files. The flaw is in tmpfs mounts with `tmpcopyup`, which Podman adds by default, so condition 6 removes the trigger until there is a fix.
+
+The remaining risk is that an image we trust can be compromised at its source. CVE-2026-121885 would then let it restart other services of the `freehold` account through auto-update, and any escape reaches every stack on the host, because they share one account.
 
 ## Rationale
 
@@ -147,7 +172,7 @@ These conditions do not cover everything. An image we trust can be compromised a
 
 ## Evidence
 
-Code and full output: [`lab/005-base-vs-containers/`](../../lab/005-base-vs-containers/). `run.sh` rebuilds the lab and runs all 35 checks, and all of them passed. "expected: fail" marks checks where failing is the correct result.
+Code and full output: [`lab/005-base-vs-containers/`](../../lab/005-base-vs-containers/). `run.sh` rebuilds the lab and runs all 51 checks, and all of them passed. "expected: fail" marks checks where failing is the correct result.
 
 The host was a Debian 13 systemd container, not a VM, with rootless Podman nested in it. The DC was provisioned but not running during its backup; #9 tested a running one.
 
@@ -188,6 +213,31 @@ PASS load the dump into the newer version (expected: ok)
 PASS data after dump restore (expected: ok)
 ```
 
+The same volume read with another subordinate ID range:
+
+```text
+/etc/subuid:freehold:100000:65536
+/etc/subuid:other:165536:65536
+PASS readable with the original range (expected: ok)
+    cat: /srv/moved-volume/PG_VERSION: Permission denied
+PASS readable with another range (expected: fail)
+```
+
+The update job's order and rollback ([auto-update.txt](../../lab/005-base-vs-containers/evidence/auto-update.txt)):
+
+```text
+PASS the tag moves to the new version (expected: ok)
+PASS backup fails (no repository), so no update (expected: fail)
+PASS still the old version (expected: ok)
+PASS backup works, so the update runs (expected: ok)
+PASS new version runs (expected: ok)
+# drop the other name of the old image, stop the registry, then prune as podman-auto-update.service does
+PASS prune (expected: ok)
+PASS roll back to the local tag, without a registry (expected: ok)
+PASS old version runs again (expected: ok)
+PASS data after update and rollback (expected: ok)
+```
+
 **4. A native agent survives a failure of the container platform** ([runtime-failure.txt](../../lab/005-base-vs-containers/evidence/runtime-failure.txt))
 
 ```text
@@ -200,6 +250,14 @@ PASS container agent answers with the container account down (expected: fail)
 
 **6. Open runtime CVEs in Debian 13** ([runtime-cves.txt](../../lab/005-base-vs-containers/evidence/runtime-cves.txt)), from Debian's tracker for [podman](https://security-tracker.debian.org/tracker/source-package/podman) and [crun](https://security-tracker.debian.org/tracker/source-package/crun). The descriptions used above are on the tracker's page for each CVE, for example [CVE-2026-94603](https://security-tracker.debian.org/tracker/CVE-2026-94603).
 
+Podman 5.4.2's tmpfs defaults, read from the OCI configuration (`podman init`, then the file in `podman inspect --format '{{.OCIConfigPath}}'`) in the same lab with `KEEP=1`:
+
+```text
+--tmpfs /x              /x    rw rprivate nosuid nodev tmpcopyup
+--tmpfs /x:notmpcopyup  /x    rw rprivate nosuid nodev
+--read-only             /tmp, /run and /var/tmp   rw rprivate nosuid nodev tmpcopyup
+```
+
 Other sources:
 
 - [Debian 13 release notes, 5.2.3.2](https://www.debian.org/releases/trixie/release-notes/issues.en.html): limited security support for Go and Rust packages. Restic is also written in Go, so the same limit applies to it. It had no open issues in the [tracker](https://security-tracker.debian.org/tracker/source-package/restic) on the same date.
@@ -210,7 +268,7 @@ Other sources:
 ## Acceptance criteria
 
 - [x] Decision record in docs/decisions/ listing native components vs containerised services — evidence: this file, tables "Native components" and "Containerised services"; placement tested in Evidence blocks 1 and 4, and in spike #9 for Samba
-- [x] Upgrade and backup strategy described for both kinds — evidence: sections "Upgrade strategy" and "Backup strategy"; tested in Evidence blocks 2 and 3, and in spike #9 for Samba upgrades and rollback
+- [x] Upgrade and backup strategy described for both kinds — evidence: sections "Upgrade strategy" and "Backup strategy"; tested in Evidence blocks 2 and 3 (including automatic update, rollback and ID ranges), and in spike #9 for Samba upgrades and rollback
 
 ## Revisit when
 

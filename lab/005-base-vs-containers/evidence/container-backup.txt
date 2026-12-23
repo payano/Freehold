@@ -11,6 +11,16 @@ PASS data after rollback (expected: ok)
 PASS online dump streamed into restic (expected: ok)
 owner inside the volume, seen from the host: 100069:100069
 PASS cold volume backup by restic as root (expected: ok)
+# the same files on a host where the account got another subordinate ID range (user 'other')
+/etc/subuid:freehold:100000:65536
+/etc/subuid:other:165536:65536
+    17
+PASS readable with the original range (expected: ok)
+    time="2026-12-23T12:57:27Z" level=warning msg="Alternatively, you can enable lingering with: `loginctl enable-linger 1001` (possibly as root)"
+    time="2026-12-23T12:57:27Z" level=warning msg="Falling back to --cgroup-manager=cgroupfs"
+    cat: /srv/moved-volume/PG_VERSION: Permission denied
+    time="2026-12-23T12:57:27Z" level=warning msg="Failed to add pause process to systemd sandbox cgroup: dbus: couldn't determine address of session bus"
+PASS readable with another range (expected: fail)
 PASS wipe the volume (expected: ok)
     Summary: Restored 1010 files/dirs (38.581 MiB) in 0:00
 PASS restore the volume (expected: ok)

@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 OUT=$(mkdir -p "${1:-evidence}" && cd "${1:-evidence}" && pwd)
 H=freehold-lab-005
 # shellcheck disable=SC1091
-mapfile -t IMAGES < <(. tests/lib.sh; printf '%s\n' "$PG_OLD" "$PG_NEW" "$RESTIC_IMG" "$NODE_IMG")
+mapfile -t IMAGES < <(. tests/lib.sh; printf '%s\n' "$PG_OLD" "$PG_NEW" "$RESTIC_IMG" "$NODE_IMG" "$REGISTRY_IMG")
 
 cleanup() { docker rm -f "$H" >/dev/null 2>&1 || true; docker volume rm "$H-var" "$H-home" >/dev/null 2>&1 || true; }
 [ -n "${KEEP:-}" ] || trap cleanup EXIT
@@ -37,7 +37,9 @@ for t in placement native-backup container-backup; do
   docker exec "$H" bash "/tests/$t.sh" >"$OUT/$t.txt" 2>&1 & pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p" || rc=1; done
+# On its own: this one removes an image name the others use.
+docker exec "$H" bash /tests/auto-update.sh >"$OUT/auto-update.txt" 2>&1 || rc=1
 # Last and alone: this one stops the whole service account.
 docker exec "$H" bash /tests/runtime-failure.sh >"$OUT/runtime-failure.txt" 2>&1 || rc=1
-grep -HE '^(PASS|FAIL)' "$OUT"/{placement,native-backup,container-backup,runtime-failure}.txt | sed 's|^[^:]*/||'
+grep -HE '^(PASS|FAIL)' "$OUT"/{placement,native-backup,container-backup,auto-update,runtime-failure}.txt | sed 's|^[^:]*/||'
 exit $rc

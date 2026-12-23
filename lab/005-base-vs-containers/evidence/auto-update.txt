@@ -1,0 +1,25 @@
+PASS publish old version under the tag (expected: ok)
+PASS deploy the tag (expected: ok)
+PASS old version runs (expected: ok)
+CREATE TABLE
+INSERT 0 1
+PASS the tag moves to the new version (expected: ok)
+    Fatal: repository does not exist: unable to open config file: stat /srv/no-such-repo/config: no such file or directory
+    Is there a repository at the following location?
+    /srv/no-such-repo
+    Broken pipe
+PASS backup fails (no repository), so no update (expected: fail)
+PASS still the old version (expected: ok)
+    Copying blob sha256:c71fd96474a4fcc27846e2586111062559011ad5a2d5c3ec63faa6a590f81ce0
+    Copying config sha256:d741b376874687de90374fd34f55c6b2760e8f7bd7e4ae5cd47f50757fc08cf8
+    Writing manifest to image destination
+    au.service true
+PASS backup works, so the update runs (expected: ok)
+PASS new version runs (expected: ok)
+PASS restart on the same tag does not go back (expected: ok)
+PASS still the new version (expected: ok)
+# drop the other name of the old image, stop the registry, then prune as podman-auto-update.service does
+PASS prune (expected: ok)
+PASS roll back to the local tag, without a registry (expected: ok)
+PASS old version runs again (expected: ok)
+PASS data after update and rollback (expected: ok)
