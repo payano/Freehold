@@ -48,6 +48,18 @@ ok: [alfa1]
 TASK [base : Packages] *********************************************************
 ok: [alfa1]
 
+TASK [base : Directories for definitions and units] ****************************
+ok: [alfa1] => (item=/etc/freehold)
+ok: [alfa1] => (item=/etc/freehold/services)
+ok: [alfa1] => (item=/etc/freehold/env)
+ok: [alfa1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Host tool] ********************************************************
+ok: [alfa1]
+
+TASK [base : Host tool configuration] ******************************************
+ok: [alfa1]
+
 TASK [base : SSH accepts keys only] ********************************************
 ok: [alfa1]
 
@@ -69,6 +81,10 @@ ok: [alfa1] => (item=nftables)
 ok: [alfa1] => (item=openssh)
 ok: [alfa1] => (item=unattended-upgrades)
 
+TASK [base : SSH and the firewall follow their files] **************************
+ok: [alfa1] => (item=ssh)
+ok: [alfa1] => (item=nftables)
+
 TASK [base : Podman's own update timer is off, for root and for every user] ****
 ok: [alfa1] => (item=/etc/systemd/system)
 ok: [alfa1] => (item=/etc/systemd/user)
@@ -82,22 +98,10 @@ ok: [alfa1]
 TASK [base : Reach network-online.target now] **********************************
 ok: [alfa1]
 
-TASK [base : Directories for definitions and units] ****************************
-ok: [alfa1] => (item=/etc/freehold)
-ok: [alfa1] => (item=/etc/freehold/services)
-ok: [alfa1] => (item=/etc/freehold/env)
-ok: [alfa1] => (item=/etc/containers/systemd/users/5000)
-
 TASK [base : Keep the service account's user manager running without a login] ***
 ok: [alfa1]
 
 TASK [base : Network between the proxy and the services it routes to] **********
-ok: [alfa1]
-
-TASK [base : Host tool] ********************************************************
-ok: [alfa1]
-
-TASK [base : Host tool configuration] ******************************************
 ok: [alfa1]
 
 TASK [base : Definitions of native components] *********************************
@@ -111,10 +115,11 @@ TASK [base : Update job] *******************************************************
 ok: [alfa1] => (item=freehold-update.service)
 ok: [alfa1] => (item=freehold-update.timer)
 
-TASK [base : Update timer] *****************************************************
+TASK [base : Update timer starts at boot] **************************************
 ok: [alfa1]
 
-TASK [base : Apply changed configuration now] **********************************
+TASK [base : Update timer follows its files] ***********************************
+ok: [alfa1]
 
 TASK [base : Native components are healthy] ************************************
 ok: [alfa1]
@@ -126,6 +131,7 @@ ok: [alfa1]
 
 TASK [Native components with a role, then containers, the proxy last] **********
 included: stack for alfa1 => (item=pgdemo)
+included: stack for alfa1 => (item=pgtwo)
 included: stack for alfa1 => (item=whoami)
 included: proxy for alfa1 => (item=proxy)
 
@@ -134,9 +140,6 @@ ok: [alfa1 -> localhost]
 
 TASK [stack : Definition for the host tool (pgdemo)] ***************************
 changed: [alfa1]
-
-TASK [stack : Rolled-back images exist (pgdemo)] *******************************
-skipping: [alfa1]
 
 TASK [stack : Podman secrets (pgdemo)] *****************************************
 [WARNING]: Module remote_tmp /home/freehold/.ansible/tmp did not exist and was created with a mode of 0700, this may cause issues when running as another user. To avoid this, create the remote_tmp dir with the correct permissions manually
@@ -150,20 +153,46 @@ changed: [alfa1]
 
 TASK [stack : Environment files (pgdemo)] **************************************
 changed: [alfa1] => (item=pgdemo-db)
+changed: [alfa1] => (item=pgdemo-worker)
 changed: [alfa1] => (item=pgdemo-app)
 
 TASK [stack : Container units (pgdemo)] ****************************************
 changed: [alfa1] => (item=pgdemo-db)
+changed: [alfa1] => (item=pgdemo-worker)
 changed: [alfa1] => (item=pgdemo-app)
 
-TASK [stack : Start, or restart what changed (pgdemo)] *************************
-changed: [alfa1] => (item=pgdemo-db)
-changed: [alfa1] => (item=pgdemo-app)
-
-TASK [stack : Forget the image that was rolled back from (pgdemo)] *************
-skipping: [alfa1]
+TASK [stack : Run it as the files say (pgdemo)] ********************************
+changed: [alfa1]
 
 TASK [stack : Healthy, and within the platform rules (pgdemo)] *****************
+ok: [alfa1] => (item=health)
+ok: [alfa1] => (item=audit)
+
+TASK [stack : Values of the secrets (pgtwo)] ***********************************
+ok: [alfa1 -> localhost]
+
+TASK [stack : Definition for the host tool (pgtwo)] ****************************
+changed: [alfa1]
+
+TASK [stack : Podman secrets (pgtwo)] ******************************************
+changed: [alfa1] => (item=(censored due to no_log))
+
+TASK [stack : Unit directory (pgtwo)] ******************************************
+changed: [alfa1]
+
+TASK [stack : Internal network (pgtwo)] ****************************************
+changed: [alfa1]
+
+TASK [stack : Environment files (pgtwo)] ***************************************
+changed: [alfa1] => (item=pgtwo-db)
+
+TASK [stack : Container units (pgtwo)] *****************************************
+changed: [alfa1] => (item=pgtwo-db)
+
+TASK [stack : Run it as the files say (pgtwo)] *********************************
+changed: [alfa1]
+
+TASK [stack : Healthy, and within the platform rules (pgtwo)] ******************
 ok: [alfa1] => (item=health)
 ok: [alfa1] => (item=audit)
 
@@ -172,9 +201,6 @@ skipping: [alfa1]
 
 TASK [stack : Definition for the host tool (whoami)] ***************************
 changed: [alfa1]
-
-TASK [stack : Rolled-back images exist (whoami)] *******************************
-skipping: [alfa1]
 
 TASK [stack : Podman secrets (whoami)] *****************************************
 skipping: [alfa1]
@@ -191,11 +217,8 @@ changed: [alfa1] => (item=whoami-app)
 TASK [stack : Container units (whoami)] ****************************************
 changed: [alfa1] => (item=whoami-app)
 
-TASK [stack : Start, or restart what changed (whoami)] *************************
-changed: [alfa1] => (item=whoami-app)
-
-TASK [stack : Forget the image that was rolled back from (whoami)] *************
-skipping: [alfa1]
+TASK [stack : Run it as the files say (whoami)] ********************************
+changed: [alfa1]
 
 TASK [stack : Healthy, and within the platform rules (whoami)] *****************
 ok: [alfa1] => (item=health)
@@ -222,18 +245,6 @@ changed: [alfa1]
 TASK [proxy : Socket starts at boot] *******************************************
 changed: [alfa1]
 
-TASK [A changed socket unit takes effect] **************************************
-included: stack for alfa1
-
-TASK [stack : Stop socket and containers (proxy)] ******************************
-ok: [alfa1]
-
-TASK [stack : End aardvark-dns, which still holds the ports] *******************
-changed: [alfa1]
-
-TASK [stack : Start it again for the other containers] *************************
-changed: [alfa1]
-
 TASK [Proxy container] *********************************************************
 included: stack for alfa1
 
@@ -242,9 +253,6 @@ skipping: [alfa1]
 
 TASK [stack : Definition for the host tool (proxy)] ****************************
 changed: [alfa1]
-
-TASK [stack : Rolled-back images exist (proxy)] ********************************
-skipping: [alfa1]
 
 TASK [stack : Podman secrets (proxy)] ******************************************
 skipping: [alfa1]
@@ -261,19 +269,14 @@ changed: [alfa1] => (item=proxy-caddy)
 TASK [stack : Container units (proxy)] *****************************************
 changed: [alfa1] => (item=proxy-caddy)
 
-TASK [stack : Start, or restart what changed (proxy)] **************************
-changed: [alfa1] => (item=proxy-caddy)
-
-TASK [stack : Forget the image that was rolled back from (proxy)] **************
-skipping: [alfa1]
+TASK [stack : Run it as the files say (proxy)] *********************************
+changed: [alfa1]
 
 TASK [stack : Healthy, and within the platform rules (proxy)] ******************
 ok: [alfa1] => (item=health)
 ok: [alfa1] => (item=audit)
 
 TASK [proxy : Load changed routes before old services are removed] *************
-
-RUNNING HANDLER [proxy : Reload Caddy] *****************************************
 changed: [alfa1]
 
 TASK [Remove services that are switched off] ***********************************
@@ -289,5 +292,5 @@ TASK [Everything on the host is healthy] ***************************************
 ok: [alfa1]
 
 PLAY RECAP *********************************************************************
-alfa1                      : ok=72   changed=26   unreachable=0    failed=0    skipped=13   rescued=0    ignored=0   
+alfa1                      : ok=80   changed=31   unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
 

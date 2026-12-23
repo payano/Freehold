@@ -6,10 +6,13 @@
 S=$I/customers/beta/state.yml
 cp "$S" /work/beta-state.good
 fetch_root
-# block FILE: change it and make it immutable, so the run fails when it gets there
-block() { on beta1 "echo '# changed' >>$1; chattr +i $1"; }
+# block FILE: change it (an empty line, valid in every format) and make it immutable, so the run fails there
+block() { on beta1 "echo >>$1; chattr +i $1"; }
 unblock() { on beta1 "chattr -i $1"; }
-passwords() { ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no -o BatchMode=yes root@10.79.0.12 true 2>&1 | grep 'denied.*password'; }
+# The methods sshd offers, from its refusal. ssh itself always fails here.
+methods() { ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no -o BatchMode=yes root@10.79.0.12 true 2>&1 | grep -o 'denied (.*)'; }
+passwords() { local m; m=$(methods); echo "$m"; [ "$m" = "denied (publickey,password)" ]; }
+keys_only() { local m; m=$(methods); echo "$m"; [ "$m" = "denied (publickey)" ]; }
 open_9999() { on beta1 'nft list ruleset | grep 9999'; }
 name() { https whoami.beta.lab.test / | tr -d '\r' | grep -xF "Name: $1"; }
 email() { svc beta1 podman exec proxy-caddy wget -qO- http://127.0.0.1:2019/config/ | grep -oF "$1"; }
@@ -29,7 +32,7 @@ unblock /etc/apt/apt.conf.d/20auto-upgrades
 unblock /etc/freehold/services/whoami.json
 block /etc/containers/systemd/users/5000/whoami/whoami-app.container
 expect fail "run 2 stops in whoami, after writing its environment" play site.yml --limit customer_beta
-expect fail "sshd no longer offers passwords" passwords
+expect ok "sshd offers keys only" keys_only
 expect fail "port 9999 is closed" open_9999
 expect ok "file has the new name" on beta1 'grep after-the-failure /etc/freehold/env/whoami-app.env'
 expect fail "but the container does not" name after-the-failure

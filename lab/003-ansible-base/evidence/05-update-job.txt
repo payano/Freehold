@@ -1,42 +1,49 @@
-    Job for freehold-update.service failed because the control process exited with error code.
     See "systemctl status freehold-update.service" and "journalctl -xeu freehold-update.service" for details.
     ALERT pgdemo: backup failed ([Errno 2] No such file or directory: '/usr/local/sbin/freehold-backup')
+    ALERT pgtwo: backup failed ([Errno 2] No such file or directory: '/usr/local/sbin/freehold-backup')
     ALERT proxy: backup failed ([Errno 2] No such file or directory: '/usr/local/sbin/freehold-backup')
     whoami: not updated automatically
 PASS no backup command yet (#6), so no update (expected: fail)
 PASS still 17.5 (expected: ok)
-    pgdemo: updated (pgdemo-db)
+    pgdemo: updated (pgdemo-db, pgdemo-worker)
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS backup works, so the update runs (expected: ok)
 PASS 17.6 runs (expected: ok)
 PASS 17.5 is kept as :previous (expected: ok)
+PASS the worker on the same image moved too (expected: ok)
+# pgtwo uses the same image name, with updates paused
+PASS pgtwo still runs 17.5 (expected: ok)
+PASS restart pgtwo (expected: ok)
+PASS still 17.5 (expected: ok)
     1
 PASS the backup was taken (expected: ok)
     pgdemo: up to date
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS next daily run, nothing new (expected: ok)
 PASS 17.5 is still :previous (expected: ok)
 # an unhealthy stack is skipped
-    Job for freehold-update.service failed because the control process exited with error code.
     See "systemctl status freehold-update.service" and "journalctl -xeu freehold-update.service" for details.
     ALERT pgdemo: skipped (unhealthy before the update: health command failed: Error: can only create exec sessions on running containers: container state improper)
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS the job alerts (expected: fail)
 PASS pgdemo was skipped (expected: ok)
 PASS still 17.6 (expected: ok)
 # a faulty image
-    Job for freehold-update.service failed because the control process exited with error code.
     See "systemctl status freehold-update.service" and "journalctl -xeu freehold-update.service" for details.
     ALERT pgdemo: update failed (pgdemo-db.service is activating)
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS the job reports the broken update (expected: fail)
-    Job for freehold-update.service failed because the control process exited with error code.
     See "systemctl status freehold-update.service" and "journalctl -xeu freehold-update.service" for details.
     ALERT pgdemo: skipped (unhealthy before the update: pgdemo-db.service is activating)
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS next daily run skips it (expected: fail)
@@ -47,26 +54,30 @@ PASS the last good image is still :previous (expected: ok)
     ok: [alfa1]
     
     PLAY RECAP *********************************************************************
-    alfa1                      : ok=69   changed=4    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
+    alfa1                      : ok=80   changed=2    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
 PASS apply (expected: ok)
 PASS 17.6 runs again (expected: ok)
 PASS the data survived (expected: ok)
+PASS restart pgtwo (expected: ok)
+PASS pgtwo is untouched by the rollback (expected: ok)
     pgdemo: not updated automatically
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS daily run while rolled back (expected: ok)
 PASS still 17.6 (expected: ok)
-    alfa1                      : ok=69   changed=0    unreachable=0    failed=0    skipped=12   rescued=0    ignored=0   
+    alfa1                      : ok=80   changed=0    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
 PASS second run changes nothing (expected: ok)
 # fixed image, back to normal
     TASK [Everything on the host is healthy] ***************************************
     ok: [alfa1]
     
     PLAY RECAP *********************************************************************
-    alfa1                      : ok=67   changed=3    unreachable=0    failed=0    skipped=14   rescued=0    ignored=0   
+    alfa1                      : ok=80   changed=1    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
 PASS apply (expected: ok)
 PASS 17.6 runs (expected: ok)
     pgdemo: up to date
+    pgtwo: not updated automatically
     proxy: not updated automatically
     whoami: not updated automatically
 PASS daily run (expected: ok)

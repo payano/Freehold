@@ -48,6 +48,18 @@ ok: [alfa1]
 TASK [base : Packages] *********************************************************
 ok: [alfa1]
 
+TASK [base : Directories for definitions and units] ****************************
+ok: [alfa1] => (item=/etc/freehold)
+ok: [alfa1] => (item=/etc/freehold/services)
+ok: [alfa1] => (item=/etc/freehold/env)
+ok: [alfa1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Host tool] ********************************************************
+ok: [alfa1]
+
+TASK [base : Host tool configuration] ******************************************
+ok: [alfa1]
+
 TASK [base : SSH accepts keys only] ********************************************
 ok: [alfa1]
 
@@ -69,6 +81,10 @@ ok: [alfa1] => (item=nftables)
 ok: [alfa1] => (item=openssh)
 ok: [alfa1] => (item=unattended-upgrades)
 
+TASK [base : SSH and the firewall follow their files] **************************
+ok: [alfa1] => (item=ssh)
+ok: [alfa1] => (item=nftables)
+
 TASK [base : Podman's own update timer is off, for root and for every user] ****
 ok: [alfa1] => (item=/etc/systemd/system)
 ok: [alfa1] => (item=/etc/systemd/user)
@@ -82,22 +98,10 @@ ok: [alfa1]
 TASK [base : Reach network-online.target now] **********************************
 ok: [alfa1]
 
-TASK [base : Directories for definitions and units] ****************************
-ok: [alfa1] => (item=/etc/freehold)
-ok: [alfa1] => (item=/etc/freehold/services)
-ok: [alfa1] => (item=/etc/freehold/env)
-ok: [alfa1] => (item=/etc/containers/systemd/users/5000)
-
 TASK [base : Keep the service account's user manager running without a login] ***
 ok: [alfa1]
 
 TASK [base : Network between the proxy and the services it routes to] **********
-ok: [alfa1]
-
-TASK [base : Host tool] ********************************************************
-ok: [alfa1]
-
-TASK [base : Host tool configuration] ******************************************
 ok: [alfa1]
 
 TASK [base : Definitions of native components] *********************************
@@ -111,14 +115,15 @@ TASK [base : Update job] *******************************************************
 ok: [alfa1] => (item=freehold-update.service)
 ok: [alfa1] => (item=freehold-update.timer)
 
-TASK [base : Update timer] *****************************************************
+TASK [base : Update timer starts at boot] **************************************
 ok: [alfa1]
 
-TASK [base : Apply changed configuration now] **********************************
+TASK [base : Update timer follows its files] ***********************************
+ok: [alfa1]
 
 TASK [base : Native components are healthy] ************************************
 ok: [alfa1]
 
 PLAY RECAP *********************************************************************
-alfa1                      : ok=31   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+alfa1                      : ok=33   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 

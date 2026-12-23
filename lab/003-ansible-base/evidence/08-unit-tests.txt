@@ -1,10 +1,15 @@
+test_activate_repeats_until_it_worked (test_host.UpdateTest.test_activate_repeats_until_it_worked) ... ok
+test_apply_restarts_only_what_was_written_since (test_host.UpdateTest.test_apply_restarts_only_what_was_written_since) ... ok
 test_auto_update_without_backup_or_health_check_is_refused (test_host.UpdateTest.test_auto_update_without_backup_or_health_check_is_refused) ... ok
+test_containers_of_one_stack_can_share_an_image (test_host.UpdateTest.test_containers_of_one_stack_can_share_an_image) ... ok
 test_failed_backup_stops_every_update (test_host.UpdateTest.test_failed_backup_stops_every_update) ... ok
 test_faulty_image_never_replaces_the_last_good_one (test_host.UpdateTest.test_faulty_image_never_replaces_the_last_good_one) ... ok
-test_half_pulled_stack_remembers_the_old_image (test_host.UpdateTest.test_half_pulled_stack_remembers_the_old_image) ... ok
-test_interrupted_run_is_finished (test_host.UpdateTest.test_interrupted_run_is_finished) ... ok
+test_half_pulled_stack_is_unchanged_even_after_a_reboot (test_host.UpdateTest.test_half_pulled_stack_is_unchanged_even_after_a_reboot) ... ok
 test_manual_stack_is_left_alone (test_host.UpdateTest.test_manual_stack_is_left_alone) ... ok
 test_nothing_new_keeps_the_older_previous (test_host.UpdateTest.test_nothing_new_keeps_the_older_previous) ... ok
+test_rollback_moves_only_its_own_container (test_host.UpdateTest.test_rollback_moves_only_its_own_container) ... ok
+test_run_cut_off_before_the_restart_is_finished (test_host.UpdateTest.test_run_cut_off_before_the_restart_is_finished) ... ok
+test_shared_image_moves_only_for_the_updated_stack (test_host.UpdateTest.test_shared_image_moves_only_for_the_updated_stack) ... ok
 test_unhealthy_stack_is_skipped_and_others_continue (test_host.UpdateTest.test_unhealthy_stack_is_skipped_and_others_continue) ... ok
 test_update_keeps_the_old_image (test_host.UpdateTest.test_update_keeps_the_old_image) ... ok
 test_a_service_that_is_off_is_checked_too (test_state.StateTest.test_a_service_that_is_off_is_checked_too) ... ok
@@ -21,12 +26,13 @@ test_secrets_are_references (test_state.StateTest.test_secrets_are_references) .
 test_secrets_file_must_be_encrypted (test_state.StateTest.test_secrets_file_must_be_encrypted) ... ok
 test_settings (test_state.StateTest.test_settings) ... ok
 test_shipped_definitions (test_state.StateTest.test_shipped_definitions) ... ok
+test_tokens_that_cannot_be_resolved (test_state.StateTest.test_tokens_that_cannot_be_resolved) ... ok
 test_unknown_service_and_duplicate_key (test_state.StateTest.test_unknown_service_and_duplicate_key) ... ok
 test_valid_state (test_state.StateTest.test_valid_state) ... ok
 test_version_must_be_reviewed (test_state.StateTest.test_version_must_be_reviewed) ... ok
 
 ----------------------------------------------------------------------
-Ran 26 tests in 0.431s
+Ran 32 tests in 0.455s
 
 OK
 7 service definitions are valid

@@ -23,6 +23,7 @@ PASS alfa1: freehold-update.timer is on (expected: ok)
     nftables: ok
     openssh: ok
     pgdemo: ok
+    pgtwo: ok
     podman: ok
     proxy: ok
     unattended-upgrades: ok
@@ -32,6 +33,7 @@ PASS alfa1: all services healthy (expected: ok)
     nftables: ok
     openssh: ok
     pgdemo: ok
+    pgtwo: ok
     podman: ok
     proxy: ok
     unattended-upgrades: ok

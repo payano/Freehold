@@ -49,6 +49,18 @@ ok: [alfa1]
 TASK [base : Packages] *********************************************************
 changed: [alfa1]
 
+TASK [base : Directories for definitions and units] ****************************
+changed: [alfa1] => (item=/etc/freehold)
+changed: [alfa1] => (item=/etc/freehold/services)
+changed: [alfa1] => (item=/etc/freehold/env)
+changed: [alfa1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Host tool] ********************************************************
+changed: [alfa1]
+
+TASK [base : Host tool configuration] ******************************************
+changed: [alfa1]
+
 TASK [base : SSH accepts keys only] ********************************************
 changed: [alfa1]
 
@@ -70,6 +82,10 @@ changed: [alfa1] => (item=nftables)
 ok: [alfa1] => (item=openssh)
 ok: [alfa1] => (item=unattended-upgrades)
 
+TASK [base : SSH and the firewall follow their files] **************************
+changed: [alfa1] => (item=ssh)
+changed: [alfa1] => (item=nftables)
+
 TASK [base : Podman's own update timer is off, for root and for every user] ****
 changed: [alfa1] => (item=/etc/systemd/system)
 changed: [alfa1] => (item=/etc/systemd/user)
@@ -83,22 +99,10 @@ changed: [alfa1]
 TASK [base : Reach network-online.target now] **********************************
 ok: [alfa1]
 
-TASK [base : Directories for definitions and units] ****************************
-changed: [alfa1] => (item=/etc/freehold)
-changed: [alfa1] => (item=/etc/freehold/services)
-changed: [alfa1] => (item=/etc/freehold/env)
-changed: [alfa1] => (item=/etc/containers/systemd/users/5000)
-
 TASK [base : Keep the service account's user manager running without a login] ***
 changed: [alfa1]
 
 TASK [base : Network between the proxy and the services it routes to] **********
-changed: [alfa1]
-
-TASK [base : Host tool] ********************************************************
-changed: [alfa1]
-
-TASK [base : Host tool configuration] ******************************************
 changed: [alfa1]
 
 TASK [base : Definitions of native components] *********************************
@@ -112,15 +116,10 @@ TASK [base : Update job] *******************************************************
 changed: [alfa1] => (item=freehold-update.service)
 changed: [alfa1] => (item=freehold-update.timer)
 
-TASK [base : Update timer] *****************************************************
+TASK [base : Update timer starts at boot] **************************************
 changed: [alfa1]
 
-TASK [base : Apply changed configuration now] **********************************
-
-RUNNING HANDLER [base : Restart SSH] *******************************************
-changed: [alfa1]
-
-RUNNING HANDLER [base : Reload the firewall] ***********************************
+TASK [base : Update timer follows its files] ***********************************
 changed: [alfa1]
 
 TASK [base : Native components are healthy] ************************************

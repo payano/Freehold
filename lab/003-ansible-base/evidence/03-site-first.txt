@@ -49,6 +49,18 @@ ok: [beta1]
 TASK [base : Packages] *********************************************************
 changed: [beta1]
 
+TASK [base : Directories for definitions and units] ****************************
+changed: [beta1] => (item=/etc/freehold)
+changed: [beta1] => (item=/etc/freehold/services)
+changed: [beta1] => (item=/etc/freehold/env)
+changed: [beta1] => (item=/etc/containers/systemd/users/5000)
+
+TASK [base : Host tool] ********************************************************
+changed: [beta1]
+
+TASK [base : Host tool configuration] ******************************************
+changed: [beta1]
+
 TASK [base : SSH accepts keys only] ********************************************
 changed: [beta1]
 
@@ -71,6 +83,10 @@ ok: [beta1] => (item=node-exporter)
 ok: [beta1] => (item=openssh)
 ok: [beta1] => (item=unattended-upgrades)
 
+TASK [base : SSH and the firewall follow their files] **************************
+changed: [beta1] => (item=ssh)
+changed: [beta1] => (item=nftables)
+
 TASK [base : Podman's own update timer is off, for root and for every user] ****
 changed: [beta1] => (item=/etc/systemd/system)
 changed: [beta1] => (item=/etc/systemd/user)
@@ -84,22 +100,10 @@ changed: [beta1]
 TASK [base : Reach network-online.target now] **********************************
 ok: [beta1]
 
-TASK [base : Directories for definitions and units] ****************************
-changed: [beta1] => (item=/etc/freehold)
-changed: [beta1] => (item=/etc/freehold/services)
-changed: [beta1] => (item=/etc/freehold/env)
-changed: [beta1] => (item=/etc/containers/systemd/users/5000)
-
 TASK [base : Keep the service account's user manager running without a login] ***
 changed: [beta1]
 
 TASK [base : Network between the proxy and the services it routes to] **********
-changed: [beta1]
-
-TASK [base : Host tool] ********************************************************
-changed: [beta1]
-
-TASK [base : Host tool configuration] ******************************************
 changed: [beta1]
 
 TASK [base : Definitions of native components] *********************************
@@ -114,15 +118,10 @@ TASK [base : Update job] *******************************************************
 changed: [beta1] => (item=freehold-update.service)
 changed: [beta1] => (item=freehold-update.timer)
 
-TASK [base : Update timer] *****************************************************
+TASK [base : Update timer starts at boot] **************************************
 changed: [beta1]
 
-TASK [base : Apply changed configuration now] **********************************
-
-RUNNING HANDLER [base : Restart SSH] *******************************************
-changed: [beta1]
-
-RUNNING HANDLER [base : Reload the firewall] ***********************************
+TASK [base : Update timer follows its files] ***********************************
 changed: [beta1]
 
 TASK [base : Native components are healthy] ************************************
@@ -143,9 +142,6 @@ skipping: [beta1]
 TASK [stack : Definition for the host tool (whoami)] ***************************
 changed: [beta1]
 
-TASK [stack : Rolled-back images exist (whoami)] *******************************
-skipping: [beta1]
-
 TASK [stack : Podman secrets (whoami)] *****************************************
 skipping: [beta1]
 
@@ -161,12 +157,8 @@ changed: [beta1] => (item=whoami-app)
 TASK [stack : Container units (whoami)] ****************************************
 changed: [beta1] => (item=whoami-app)
 
-TASK [stack : Start, or restart what changed (whoami)] *************************
-[WARNING]: Module remote_tmp /home/freehold/.ansible/tmp did not exist and was created with a mode of 0700, this may cause issues when running as another user. To avoid this, create the remote_tmp dir with the correct permissions manually
-changed: [beta1] => (item=whoami-app)
-
-TASK [stack : Forget the image that was rolled back from (whoami)] *************
-skipping: [beta1]
+TASK [stack : Run it as the files say (whoami)] ********************************
+changed: [beta1]
 
 TASK [stack : Healthy, and within the platform rules (whoami)] *****************
 ok: [beta1] => (item=health)
@@ -182,6 +174,7 @@ TASK [proxy : Caddyfile with a route per service] ******************************
 changed: [beta1]
 
 TASK [proxy : Render it to JSON] ***********************************************
+[WARNING]: Module remote_tmp /home/freehold/.ansible/tmp did not exist and was created with a mode of 0700, this may cause issues when running as another user. To avoid this, create the remote_tmp dir with the correct permissions manually
 ok: [beta1]
 
 TASK [proxy : Configuration Caddy runs from] ***********************************
@@ -193,18 +186,6 @@ changed: [beta1]
 TASK [proxy : Socket starts at boot] *******************************************
 changed: [beta1]
 
-TASK [A changed socket unit takes effect] **************************************
-included: stack for beta1
-
-TASK [stack : Stop socket and containers (proxy)] ******************************
-ok: [beta1]
-
-TASK [stack : End aardvark-dns, which still holds the ports] *******************
-changed: [beta1]
-
-TASK [stack : Start it again for the other containers] *************************
-changed: [beta1]
-
 TASK [Proxy container] *********************************************************
 included: stack for beta1
 
@@ -213,9 +194,6 @@ skipping: [beta1]
 
 TASK [stack : Definition for the host tool (proxy)] ****************************
 changed: [beta1]
-
-TASK [stack : Rolled-back images exist (proxy)] ********************************
-skipping: [beta1]
 
 TASK [stack : Podman secrets (proxy)] ******************************************
 skipping: [beta1]
@@ -232,19 +210,14 @@ changed: [beta1] => (item=proxy-caddy)
 TASK [stack : Container units (proxy)] *****************************************
 changed: [beta1] => (item=proxy-caddy)
 
-TASK [stack : Start, or restart what changed (proxy)] **************************
-changed: [beta1] => (item=proxy-caddy)
-
-TASK [stack : Forget the image that was rolled back from (proxy)] **************
-skipping: [beta1]
+TASK [stack : Run it as the files say (proxy)] *********************************
+changed: [beta1]
 
 TASK [stack : Healthy, and within the platform rules (proxy)] ******************
 ok: [beta1] => (item=health)
 ok: [beta1] => (item=audit)
 
 TASK [proxy : Load changed routes before old services are removed] *************
-
-RUNNING HANDLER [proxy : Reload Caddy] *****************************************
 changed: [beta1]
 
 TASK [Remove services that are switched off] ***********************************
@@ -260,5 +233,5 @@ TASK [Everything on the host is healthy] ***************************************
 ok: [beta1]
 
 PLAY RECAP *********************************************************************
-beta1                      : ok=64   changed=39   unreachable=0    failed=0    skipped=11   rescued=0    ignored=0   
+beta1                      : ok=60   changed=37   unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
 

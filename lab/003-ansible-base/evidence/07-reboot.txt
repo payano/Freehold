@@ -3,12 +3,13 @@ PASS alfa1 answers (expected: ok)
     nftables: ok
     openssh: ok
     pgdemo: ok
+    pgtwo: ok
     podman: ok
     proxy: ok
     unattended-upgrades: ok
     whoami: ok
 PASS alfa1: all services healthy (expected: ok)
-    up 15 s
+    up 14 s
 PASS whoami.alfa.lab.test answers (expected: ok)
 PASS beta1 answers (expected: ok)
     chrony: ok
@@ -20,5 +21,5 @@ PASS beta1 answers (expected: ok)
     unattended-upgrades: ok
     whoami: ok
 PASS beta1: all services healthy (expected: ok)
-    up 16 s
+    up 25 s
 PASS whoami.beta.lab.test answers (expected: ok)

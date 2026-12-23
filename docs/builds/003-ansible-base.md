@@ -105,16 +105,16 @@ In addition, 32 unit tests cover the validator and the order of events in the ho
 
 ## Evidence
 
-One `run.sh` from fresh VMs on 2026-12-23. All 77 checks and 26 unit tests passed. Full output: [`lab/003-ansible-base/evidence/`](../../lab/003-ansible-base/evidence/). "expected: fail" marks checks where failing is the correct result.
+One `run.sh` from fresh VMs on 2026-12-23. All 99 checks and 32 unit tests passed. Full output: [`lab/003-ansible-base/evidence/`](../../lab/003-ansible-base/evidence/). "expected: fail" marks checks where failing is the correct result.
 
 **1. Fresh VM to finished, and nothing changes the second time** (files 01 to 03b)
 
 ```text
 01-base-first.txt:       alfa1 : ok=33 changed=20 unreachable=0 failed=0
-02-base-second.txt:      alfa1 : ok=31 changed=0  unreachable=0 failed=0
-02b-site-after-base.txt: alfa1 : ok=72 changed=26 unreachable=0 failed=0
-03-site-first.txt:       beta1 : ok=64 changed=39 unreachable=0 failed=0
-03b-site-second.txt:     beta1 : ok=57 changed=0  unreachable=0 failed=0
+02-base-second.txt:      alfa1 : ok=33 changed=0  unreachable=0 failed=0
+02b-site-after-base.txt: alfa1 : ok=80 changed=31 unreachable=0 failed=0
+03-site-first.txt:       beta1 : ok=60 changed=37 unreachable=0 failed=0
+03b-site-second.txt:     beta1 : ok=60 changed=0  unreachable=0 failed=0
 ```
 
 **2. Same IDs on hosts that started out different** ([04-base.txt](../../lab/003-ansible-base/evidence/04-base.txt))
@@ -156,6 +156,11 @@ PASS still 17.5 (expected: ok)
 PASS backup works, so the update runs (expected: ok)
 PASS 17.6 runs (expected: ok)
 PASS 17.5 is kept as :previous (expected: ok)
+PASS the worker on the same image moved too (expected: ok)
+# pgtwo uses the same image name, with updates paused
+PASS pgtwo still runs 17.5 (expected: ok)
+PASS restart pgtwo (expected: ok)
+PASS still 17.5 (expected: ok)
 PASS next daily run, nothing new (expected: ok)
 PASS 17.5 is still :previous (expected: ok)
 # an unhealthy stack is skipped
@@ -170,6 +175,8 @@ PASS the last good image is still :previous (expected: ok)
 # roll back through the desired state
 PASS 17.6 runs again (expected: ok)
 PASS the data survived (expected: ok)
+PASS restart pgtwo (expected: ok)
+PASS pgtwo is untouched by the rollback (expected: ok)
 ```
 
 **5. Invalid desired state stops before any host is contacted** ([06-desired-state.txt](../../lab/003-ansible-base/evidence/06-desired-state.txt), shortened; "not contacted" is checked against the SSH log on `beta1`)
@@ -217,25 +224,46 @@ Options:
 
 ```text
 test_auto_update_without_backup_or_health_check_is_refused (test_host.UpdateTest...) ... ok
-test_interrupted_run_is_finished (test_host.UpdateTest...) ... ok
+test_run_cut_off_before_the_restart_is_finished (test_host.UpdateTest...) ... ok
 test_auto_update_needs_backup_and_health_check (test_state.StateTest...) ... ok
 test_every_volume_needs_a_backup (test_state.StateTest...) ... ok
 test_secrets_file_must_be_encrypted (test_state.StateTest...) ... ok
-Ran 26 tests in 0.431s
+Ran 32 tests in 0.455s
 OK
 7 service definitions are valid
 ```
 
 **9. After a reboot** ([07-reboot.txt](../../lab/003-ansible-base/evidence/07-reboot.txt)): all services on both hosts were healthy about 15 seconds after boot, without Ansible.
 
-Two faults the lab found, now fixed: after a rollback, the failing container fetched the faulty image again before its name was dropped, and Ansible read the customers' files as inventory when given a directory instead of `hosts.yml`.
+**10. A run that fails midway is completed by the next one** ([09-interrupted.txt](../../lab/003-ansible-base/evidence/09-interrupted.txt), shortened)
+
+```text
+PASS run 1 stops in the base, after writing the sshd file (expected: fail)
+    PasswordAuthentication no
+PASS file says no (expected: ok)
+    denied (publickey,password)
+PASS but sshd still offers passwords (expected: ok)
+PASS run 2 stops in whoami, after writing its environment (expected: fail)
+    denied (publickey)
+PASS sshd offers keys only (expected: ok)
+PASS port 9999 is closed (expected: fail)
+PASS but the container does not (expected: fail)
+PASS run 3 stops in the proxy, after writing its routes (expected: fail)
+PASS the container has the new name (expected: ok)
+PASS Caddy still has the old configuration (expected: fail)
+PASS run 4 completes (expected: ok)
+PASS Caddy has the new configuration (expected: ok)
+PASS a fifth run changes nothing (expected: ok)
+```
+
+Faults found on the way, now fixed: the first review showed that an update changed the image of other stacks and that interrupted runs were not completed (blocks 4 and 10). The lab showed that Ansible read the customers' files as inventory when given a directory instead of `hosts.yml`.
 
 Upstream documentation: [quadlet search paths](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html), [SOPS](https://getsops.io/docs/), [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html).
 
 ## Long-term maintenance
 
 - **Upgrades:** the tools on the Ansible machine are pinned in `requirements.txt`, `requirements.yml` and the README. Raise them on purpose and run the lab afterwards. Service versions change through `supported_versions`, one customer at a time.
-- **Debian 14:** the base refuses any other release than 13. Moving means changing that check, running the lab on the new image, and dropping the aardvark-dns workaround in `release-socket.yml`.
+- **Debian 14:** the base refuses any other release than 13. Moving means changing that check, running the lab on the new image, and dropping the aardvark-dns workaround in `freehold-host`.
 - **Backup/restore:** hosts hold nothing that Ansible cannot recreate, except volumes and native state. The definitions say what to back up, and #6 implements it. The private inventory and the age recovery key must be backed up separately, because without them no customer can be rebuilt.
 - **Monitoring:** #7 can read `freehold-host health`, the failed state of `freehold-update.service`, `ALERT` lines in the journal and `update-status.json`.
 - **What breaks first:** probably the proxy at a Caddy upgrade, because its generated configuration is adjusted (spike #4, finding 8). Caddy is therefore pinned to an exact version. Next is an image that starts needing a new writable path or capability; the health check then fails and the update job reports it.
