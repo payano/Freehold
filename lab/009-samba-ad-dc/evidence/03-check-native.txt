@@ -11,15 +11,15 @@
   ok    Global Catalog (3268)              dn: CN=Administrator,CN=Users,DC=native,DC=lab,DC=test
   ok    Global Catalog TLS (3269)          u:NATIVE\Administrator
   ok    CLDAP DC locator (udp 389)         Is a GC of the forest:                      yes
-  ok    SMB SYSVOL (445, Kerberos)         Policies                            D        0  Wed Dec 23 06:11:58 2026
+  ok    SMB SYSVOL (445, Kerberos)         Policies                            D        0  Wed Dec 23 07:21:47 2026
   ok    SMB SYSVOL ACL                     GROUP:BUILTIN\Administrators
   ok    RPC endpoint mapper (135)          49153=drsuapi 49153=lsarpc 49154=samr 49154=netlogon
-  ok    RPC DRSUAPI on dynamic port        DSA object GUID: c854ebb7-f5f7-47d9-a3af-37933b56a40d
+  ok    RPC DRSUAPI on dynamic port        DSA object GUID: 84a5ad0b-8e51-4503-a155-53d99572b004
   ok    Join a computer                    Joined 'LABPC' to dns domain 'native.lab.test'
   ok    Machine account works              Join is OK
   ok    Secure dynamic DNS update          10.78.0.77
-  ok    Create a GPO (writes SYSVOL)       GPO 'lab-26750' created as {2CBCAA52-FD5D-4DEF-ABEE-976C7982FE59}
-  ok    Create a user                      User 'u31660' added successfully
+  ok    Create a GPO (writes SYSVOL)       GPO 'lab-14597' created as {24037128-4DD2-4A37-9E54-DC8859920830}
+  ok    Create a user                      User 'u2267' added successfully
   ok    Password change (kpasswd 464)      Password changed.
-  ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 2
+  ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 4
 == native.lab.test: 0 failed

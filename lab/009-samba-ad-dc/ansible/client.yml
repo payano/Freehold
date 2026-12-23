@@ -12,7 +12,7 @@
         masked: true
     - name: Replace the resolv.conf link by a file
       ansible.builtin.copy:
-        content: "nameserver 10.78.0.1\n"
+        content: "nameserver {{ dns_forwarder }}\n"
         dest: /etc/resolv.conf
         follow: false
         mode: "0644"

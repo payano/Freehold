@@ -7,7 +7,6 @@
   gather_facts: false
   vars:
     net: host
-    macvlan_ip: 10.78.0.13
     state_dir: "/srv/samba-dc-{{ net }}"
     signd: "{{ state_dir }}/lib/ntp_signd"
   tasks:
@@ -33,11 +32,18 @@
         src: ../container/
         dest: /opt/samba-dc/
         mode: preserve
-    - name: Build the image
-      ansible.builtin.command:
-        argv: [podman, build, --pull=newer, --build-arg, "SUITE={{ samba_suite }}", -t, "localhost/samba-dc:{{ samba_suite }}", /opt/samba-dc]
+    - name: Build the image; changed when the image ID differs from before
+      ansible.builtin.shell: |
+        set -o pipefail
+        img=localhost/samba-dc:{{ samba_suite }}
+        old=$(podman image inspect -f '{{ '{{' }}.Id{{ '}}' }}' "$img" 2>/dev/null || true)
+        podman build -q --pull=newer --build-arg SUITE={{ samba_suite }} -t "$img" /opt/samba-dc >/dev/null
+        new=$(podman image inspect -f '{{ '{{' }}.Id{{ '}}' }}' "$img")
+        [ "$old" = "$new" ] || echo "new image $new"
+      args:
+        executable: /bin/bash
       register: build
-      changed_when: "'Using cache' not in build.stdout"
+      changed_when: "'new image' in build.stdout"
     - name: Store the administrator password as a secret
       ansible.builtin.command:
         argv: [podman, secret, create, --replace, samba-adminpass, "-"]
@@ -48,7 +54,7 @@
     - name: Create the macvlan and bridge networks
       ansible.builtin.command: "podman network create --ignore {{ item }}"
       loop:
-        - -d macvlan -o parent=eth0 --subnet 10.78.0.0/24 --gateway 10.78.0.1 samba-macvlan
+        - "-d macvlan -o parent={{ lan_interface }} --subnet {{ lan_subnet }} --gateway {{ lan_gateway }} samba-macvlan"
         - --disable-dns samba-bridge
       changed_when: false
     - name: Create the state directories

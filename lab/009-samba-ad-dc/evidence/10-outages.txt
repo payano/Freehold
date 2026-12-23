@@ -1,12 +1,12 @@
 == Debian's unit: no Restart= line
 == restart
-277 probes, 2 outage(s): 0.8 s, 1.8 s
-274 probes, 1 outage(s): 1.9 s
+277 probes, 1 outage(s): 1.7 s
+275 probes, 1 outage(s): 2.4 s
 == kill -9 of the main process (native with the Restart=on-failure drop-in)
-279 probes, 1 outage(s): 4.7 s
-275 probes, 1 outage(s): 2.5 s
+277 probes, 1 outage(s): 3.5 s
+275 probes, 1 outage(s): 2.3 s
 == host reboot
-1043 probes, 1 outage(s): 14.6 s
-1034 probes, 1 outage(s): 14.7 s
+563 probes, 1 outage(s): 13.3 s
+1039 probes, 1 outage(s): 13.9 s
 == native.lab.test: 0 failed
 == ct.lab.test: 0 failed

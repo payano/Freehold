@@ -11,21 +11,26 @@ N=10.78.0.11 C=10.78.0.12
 nver() { ./lab.sh ssh dc-native "dpkg-query -W -f '\${Version}\n' samba-ad-dc; samba -V"; }
 cver() { ./lab.sh ssh dc-ct "podman exec samba-dc sh -c \"dpkg-query -W -f '\\\${Version}\n' samba-ad-dc; samba -V\""; }
 marker() { ./lab.sh ssh dc-native 'samba-tool user list | grep -c ^mark'; }
-# sysvolcheck first, on the state the upgrade left: check.sh creates a GPO over
-# the network, which sysvolcheck reports on both variants, so reset after it.
+# After each step: sysvolcheck on the state the step left, then on reset ACLs;
+# the client's checks (its own 4.22 tools, including a GPO create) on reset ACLs;
+# sysvolcheck after that client GPO, and after a GPO made by the DC's own tools.
+dcsh() { case $1 in native) echo "./lab.sh ssh dc-native" ;; *) echo "./lab.sh ssh dc-ct podman exec -i samba-dc" ;; esac; }
+acl() { $(dcsh "$1") sh -c "'echo \"  default policy ACL $2: \$(samba-tool ntacl get --as-sddl /var/lib/samba/sysvol/*/Policies/{31B2F340-016D-11D2-945F-00C04FB984F9})\"'"; }
+svc() { $(dcsh "$1") sh -c "'samba-tool ntacl sysvolcheck >/dev/null 2>&1 && echo \"sysvolcheck $2: ok\" || echo \"sysvolcheck $2: FAILED\"'"; }
+reset() { $(dcsh "$1") sh -c "'samba-tool ntacl sysvolreset >/dev/null 2>&1'"; }
+own_gpo() { docker exec freehold-lab-009 cat /work/adminpass | $(dcsh "$1") sh -c "'read -r P; f=\$(testparm -s --parameter-name=\"netbios name\" 2>/dev/null).\$(testparm -s --parameter-name=realm 2>/dev/null)
+  samba-tool gpo create own-\$\$ -H ldap://\$f -UAdministrator --password=\"\$P\" 2>&1 | grep -E \"created|ERROR\" | sed \"s/^/  DC tools: /\" | cut -c1-140'"; }
 verify() { sleep 3
-  case $1 in native) dc() { ./lab.sh ssh dc-native "$(printf "%q " "$@")"; } ;; *) dc() { ./lab.sh ssh dc-ct "podman exec samba-dc $(printf "%q " "$@")"; } ;; esac
-  dc sh -c 'samba-tool ntacl sysvolcheck >/dev/null 2>&1 && echo "sysvolcheck after upgrade: ok" || echo "sysvolcheck after upgrade: FAILED"'
-  dc sh -c 'echo "  default policy ACL on disk: $(samba-tool ntacl get --as-sddl /var/lib/samba/sysvol/*/Policies/{31B2F340-016D-11D2-945F-00C04FB984F9})"'
-  ./check.sh "$1" | grep -E 'FAIL|failed'
-  dc sh -c 'samba-tool ntacl sysvolreset >/dev/null 2>&1; samba-tool ntacl sysvolcheck >/dev/null 2>&1 && echo "sysvolcheck after sysvolreset: ok"
-    echo "  default policy ACL after reset: $(samba-tool ntacl get --as-sddl /var/lib/samba/sysvol/*/Policies/{31B2F340-016D-11D2-945F-00C04FB984F9})"
-    samba-tool dbcheck --cross-ncs 2>&1 | tail -1'; }
+  svc "$1" "after the step"; acl "$1" "on disk"
+  reset "$1"; svc "$1" "after sysvolreset"; acl "$1" "after reset"
+  echo "  client checks (client tools 4.22) on reset ACLs:"; ./check.sh "$1" | grep -E 'FAIL|failed'
+  svc "$1" "after the client created a GPO"
+  reset "$1"; own_gpo "$1"; svc "$1" "after the DC tools created a GPO"
+  reset "$1"; $(dcsh "$1") sh -c "'samba-tool dbcheck --cross-ncs 2>&1 | tail -1'"; }
 pin() { ./lab.sh ssh dc-native "cat >/etc/apt/preferences.d/samba.pref; apt-get update -qq" <"container/apt/samba-$1.pref"; }
 
 echo "== before: start from clean SYSVOL ACLs (earlier checks created GPOs over the network)"
-for v in native host; do case $v in native) d=dc-native; x= ;; *) d=dc-ct; x="podman exec samba-dc" ;; esac
-  ./lab.sh ssh "$d" "$x samba-tool ntacl sysvolreset >/dev/null 2>&1; $x samba-tool ntacl sysvolcheck >/dev/null 2>&1 && echo '$v: sysvolcheck ok'"; done
+for v in native host; do reset $v; svc $v "($v)"; done
 nver; cver
 echo "== native: security update by unattended-upgrades (Debian's default origins)"
 ./lab.sh ssh dc-native 'DEBIAN_FRONTEND=noninteractive apt-get install -yqq unattended-upgrades >/dev/null 2>&1; systemctl stop unattended-upgrades'

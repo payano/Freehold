@@ -3,8 +3,9 @@
 # shellcheck disable=SC2016 # single-quoted commands expand on the VM, not here
 # Reproduce every measurement in docs/spikes/009-samba-ad-dc-native-vs-container.md
 # from an empty lab. Needs Docker and /dev/kvm on the workstation; everything else
-# runs in the runner container. Takes about 45 minutes.
-#   run-spike.sh OUTDIR
+# runs in the runner container. Takes about an hour.
+#   run-spike.sh OUTDIR            everything
+#   run-spike.sh OUTDIR upgrade    only a fresh lab and the upgrade test (file 11)
 set -euo pipefail
 cd "$(dirname "$0")"
 OUT=$(realpath -m "${1:?usage: $0 OUTDIR}")
@@ -15,6 +16,8 @@ on() { local h=$1; shift; ./lab.sh ssh "$h" "$@"; }
 # Copy the script over first: piped to "bash -s", a "podman exec -i" inside it
 # would read the rest of the script as its own input.
 remote() { local h=$1 f=$2; shift 2; ./lab.sh ssh "$h" "cat >/root/${f##*/}" <"$f"; ./lab.sh ssh "$h" bash "/root/${f##*/}" "$@" </dev/null; }
+# Like play, plus the name of every task that reported a change.
+playc() { ./lab.sh play "$@" 2>&1 | awk '/^TASK \[/{t=$0} /^changed:/{print "  changed: " t} /^PLAY RECAP/{r=1} r && /^(dc-|client)/{print}'; }
 ct() { echo "  -> container DC on the $1 network"; play dc-container.yml -e net="$1"; }
 fresh() {
   ./lab.sh down >/dev/null 2>&1 || true
@@ -22,7 +25,16 @@ fresh() {
   play client.yml; play dc-native.yml; ct host
 }
 
-{ echo "== lab"; fresh; } >"$OUT/01-deploy.txt" 2>&1
+if [ "${2:-}" = upgrade ]; then
+  fresh >/dev/null 2>&1
+  ./upgrade.sh >"$OUT/11-upgrade.txt" 2>&1
+  echo "done: $OUT/11-upgrade.txt"; exit 0
+fi
+
+{ echo "== lab"; fresh
+  echo "== second run of every playbook (idempotency)"
+  playc client.yml; playc dc-native.yml; playc dc-container.yml -e net=host
+} >"$OUT/01-deploy.txt" 2>&1
 { echo "== versions"
   for h in dc-native dc-ct client; do echo "$h: $(on $h 'echo "$(. /etc/os-release; echo "$PRETTY_NAME") kernel $(uname -r), / on $(findmnt -no FSTYPE /)"')"; done
   echo "native samba: $(on dc-native 'samba -V')"
@@ -85,8 +97,18 @@ remote dc-ct tests/cap-matrix.sh localhost/samba-dc:main 2>&1 | grep -vE '^(time
   done
   echo "== protocol checks right after the samba-tool restores"
   ./check.sh native | grep -E 'FAIL|failed'; ./check.sh host | grep -E 'FAIL|failed'
-  echo "== after re-running the playbooks"
-  play dc-native.yml; play dc-container.yml -e net=host
+  echo "== signing socket directory and TLS certificate after the restores"
+  on dc-native 'stat -c "  native:    %U:%G %a %n" /var/lib/samba/ntp_signd; echo "  native:    DC $(testparm -s --parameter-name="netbios name" 2>/dev/null), $(openssl x509 -in /var/lib/samba/private/tls/cert.pem -noout -subject)"'
+  on dc-ct 'stat -c "  container: %U:%G %a %n" /srv/samba-dc-host/lib/ntp_signd; echo "  container: DC $(podman exec samba-dc testparm -s --parameter-name="netbios name" 2>/dev/null), $(openssl x509 -in /srv/samba-dc-host/lib/private/tls/cert.pem -noout -subject)"'
+  echo "== re-running the playbooks (tasks that changed)"
+  playc dc-native.yml; playc dc-container.yml -e net=host
+  on dc-native 'stat -c "  native:    %U:%G %a %n" /var/lib/samba/ntp_signd'
+  on dc-ct 'stat -c "  container: %U:%G %a %n" /srv/samba-dc-host/lib/ntp_signd'
+  ./check.sh native | grep -E 'FAIL|failed'; ./check.sh host | grep -E 'FAIL|failed'
+  echo "== after letting Samba generate a new TLS certificate for the new DC name"
+  on dc-native 'rm /var/lib/samba/private/tls/*.pem; systemctl restart samba-ad-dc'
+  on dc-ct 'rm /srv/samba-dc-host/lib/private/tls/*.pem; systemctl restart samba-dc'
+  sleep 15
   ./check.sh native | grep -E 'FAIL|failed'; ./check.sh host | grep -E 'FAIL|failed'
 } >"$OUT/13-backup-restore.txt" 2>&1
 

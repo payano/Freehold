@@ -55,7 +55,7 @@ The container gets its own address on the LAN.
 ### Container: bridge network with published ports
 
 - Con: unusable. Samba registers the address it sees on its own interface, the container's 10.89.0.2, in AD DNS. Clients are then sent there, and Kerberos, LDAP, SMB and join fail (20 of 24 checks failed, Evidence, block 1).
-- Con: the dynamic RPC range cannot be published as a whole. A first attempt with 100 ports failed to start, because port 49176 was in use on the host: the range overlaps the kernel's ephemeral ports (32768–60999) (Evidence, blocks 1 and 7). The lab then gave Samba and the published ports a 10-port range of their own.
+- Con: the dynamic RPC range cannot be published as a whole. A first attempt with 100 ports failed to start, because port 49176 was in use on the host: the range overlaps the kernel's ephemeral ports (32768–60999) (Evidence, blocks 1 and 8). The lab then gave Samba and the published ports a 10-port range of their own.
 
 ### Rootless container
 
@@ -86,7 +86,7 @@ All code is in [`lab/009-samba-ad-dc/`](../../lab/009-samba-ad-dc/). `run-spike.
 - `ansible/dc-native.yml`: masks systemd-resolved, installs and provisions Samba (internal DNS, forwarder 10.78.0.1), masks `smbd`/`nmbd`/`winbind`, adds the `Restart=on-failure` drop-in and the `SocketBindDeny=` drop-in for user slices, and lets chrony sign time through `ntp_signd`.
 - `ansible/dc-container.yml -e net=host|macvlan|bridge`: builds `container/Containerfile` on the VM, stores the admin password as a Podman secret, and runs the quadlet `templates/samba-dc.container.j2` (`AddCapability=CAP_SYS_ADMIN`, `NoNewPrivileges=true`, `Restart=always`). State lives in `/srv/samba-dc-<net>/`. The host's chrony serves signed time.
 - Tests:
-  - `tests/check-dc.sh` (run by `check.sh`) runs 24 checks from the client against one DC: DNS SRV over UDP and TCP, the DC's own A record, forwarding, Kerberos AS over UDP and TGS over TCP, LDAP with Kerberos sealing, refusal of a plain bind, LDAPS, Global Catalog 3268/3269, the CLDAP locator, SYSVOL over SMB with Kerberos and its ACL, the endpoint mapper and the dynamic port each RPC interface lands on (`tests/epm.py`), DRSUAPI, joining a computer, the machine account, a secure dynamic DNS update, creating a GPO (writes SYSVOL), creating a user, kpasswd, and MS-SNTP signed time verified with the machine account's key (`tests/ntp_signed.py`).
+  - `tests/check-dc.sh` (run by `check.sh`) runs 24 checks from the client against one DC: DNS SRV over UDP and TCP, the DC's own A record, forwarding, Kerberos AS over UDP and TGS over TCP, LDAP with Kerberos sealing, refusal of a plain bind, LDAPS, Global Catalog 3268/3269 (LDAPS and GC TLS verified against the CA Samba generated, `private/tls/ca.pem`, with the normal hostname check), the CLDAP locator, SYSVOL over SMB with Kerberos and its ACL, the endpoint mapper and the dynamic port each RPC interface lands on (`tests/epm.py`), DRSUAPI, joining a computer, the machine account, a secure dynamic DNS update, creating a GPO (writes SYSVOL), creating a user, kpasswd, and MS-SNTP signed time verified with the machine account's key (`tests/ntp_signed.py`).
   - `tests/cap-matrix.sh` provisions a throwaway domain in a container per privilege setting and runs `sysvolcheck` and samba.
   - `tests/coexist.sh` checks whether the host and a rootless container on a bridge network (the #4 platform) reach the DC. `tests/gc-ports.sh` checks whether the service account can bind the DC's unprivileged ports while samba is stopped.
   - `during.sh` runs `tests/probe.py` on the client, which asks for the LDAP rootDSE and connects to 88 and 445 every 0.1 s, while a command runs on a DC, and reports each outage.
@@ -100,18 +100,21 @@ All code is in [`lab/009-samba-ad-dc/`](../../lab/009-samba-ad-dc/). `run-spike.
 3. **SYSVOL's ACLs survive on ext4 only if the xattrs are kept.** Samba stores the NT ACL in `security.NTACL` next to POSIX ACLs (Evidence, block 2). A cold backup with `tar --xattrs --xattrs-include='*' --acls` restored a DC that passed `sysvolcheck`. The same tar without xattrs restored a DC that starts and has a clean `dbcheck`, but `sysvolcheck` fails: the NTACLs are gone. Nothing warns about that until Group Policy breaks (Evidence, block 6). #6 must store xattrs.
 4. **Neither variant is reachable from rootless containers on the host's own address, both are through the host gateway.** A rootless container on a bridge network (#4) cannot reach the DC at the host's IP, but reaches it as `host.containers.internal`, or under the DC's name with `--add-host <fqdn>:host-gateway`. With macvlan nothing on the host reaches the DC (Evidence, block 4). Services from #4 that need LDAP must use the host-gateway mapping.
 5. **The Global Catalog and dynamic RPC ports can be protected from the service account.** #4 left this open. With samba stopped, the unprivileged `freehold` account can bind 3268, 3269 and 49153. A systemd drop-in for all user slices with `SocketBindDeny=tcp:3268-3269` and `SocketBindDeny=tcp:49152-65535` blocks that, including rootless Podman publishing port 3268, while port 8080 and outgoing connections still work (Evidence, block 3). It covers every login user's processes, not system services; it is in `dc-native.yml`.
-6. **Outages are about the same for both: about 2 s for a restart, about 15 s for a host reboot, and a few seconds for a crash.** A crash (`kill -9` of the main process) is restarted by the drop-in on native (4.7 s, including the drop-in's 2 s `RestartSec`) and by `Restart=always` on the container (2.5 s) (Evidence, block 5).
-7. **Security updates: about 2 s on both, automatic only on native.** `unattended-upgrades` with Debian's default origins installed `deb13u3` on the native DC. The container needed its image rebuilt and the container replaced by Ansible. Both passed every check, `sysvolcheck` and `dbcheck` afterwards (Evidence, block 5).
-8. **The major upgrade 4.22 → 4.25 and the rollback work on both, with one SYSVOL step and one client caveat.** Both upgraded with a 2–4 s outage and a clean `dbcheck`, and both went back to 4.22 on the state 4.25 had written, with all 24 checks passing (Evidence, block 5). Two things are the same on both variants:
+6. **Outages are about the same for both: about 2 s for a restart, about 14 s for a host reboot, and a few seconds for a crash.** A crash (`kill -9` of the main process) is restarted by the drop-in on native (3.5 s, including the drop-in's 2 s `RestartSec`) and by `Restart=always` on the container (2.3 s) (Evidence, block 5).
+7. **Security updates: about 3 s on both, automatic only on native.** `unattended-upgrades` with Debian's default origins installed `deb13u3` on the native DC. The container needed its image rebuilt and the container replaced by Ansible. Both passed every check, `sysvolcheck` and `dbcheck` afterwards (Evidence, block 5).
+8. **The major upgrade 4.22 → 4.25 and the rollback work on both, with one SYSVOL step and one client caveat.** Both upgraded with a 3–6 s outage and a clean `dbcheck`, and both went back to 4.22 on the state 4.25 had written, with all 24 checks passing (Evidence, block 5). Two things are the same on both variants:
    - 4.22 writes an object ACE `(OA;OICI;;edacfd8f-…;;AU)` (Apply Group Policy) into each policy's filesystem ACL; 4.25 does not. Each version's `sysvolcheck` therefore reports the other's ACLs as wrong. `samba-tool ntacl sysvolreset` fixes it in both directions, so it must run after every major upgrade or rollback.
-   - A 4.22 `samba-tool gpo create` from the client against a 4.25 DC fails with Access Denied when it sets the ACL. The admin tools must be upgraded with the DC.
-   The first attempt to upgrade failed because the pin only moved `src:samba` to backports, while 4.25 also needs newer libraries from there (`libngtcp2-16`). `-t trixie-backports` (Debian's documented way to use backports) fixed it on both (Evidence, block 7).
-9. **Backup and restore behave the same on both.** Cold tar with xattrs: about 0.1 s to write, restored in place in 2–3 s. `samba-tool domain backup offline` with the DC running: about 5 s, restored in 9–10 s, but only under a new DC name, because the old one "already exists". After that restore signed NTP failed on both until the playbook was run again (Evidence, block 6). The most likely cause is the group on the restored `ntp_signd` directory, which the playbook sets for chrony; this was not isolated further. The container needs a second container with the same mounts for offline tools.
-10. **Creating a GPO over the network makes `sysvolcheck` complain, until `sysvolreset`.** Seen on 4.25 with its own tools (Evidence, block 7). On 4.22 the earlier runs saw the same after `check.sh` created GPOs, on both variants, which is why `upgrade.sh` and `tests/backup-restore.sh` reset SYSVOL before their first `sysvolcheck`. It is a Samba behaviour, not a container one, but monitoring that runs `sysvolcheck` must expect it.
+   - A 4.22 `samba-tool gpo create` from the client against a 4.25 DC fails with Access Denied, also after `sysvolreset`, while the same client creates GPOs on a 4.22 DC, including one rolled back from 4.25. The client's version is the cause, so the admin tools must be upgraded with the DC.
+   The first attempt to upgrade failed because the pin only moved `src:samba` to backports, while 4.25 also needs newer libraries from there (`libngtcp2-16`). `-t trixie-backports` (Debian's documented way to use backports) fixed it on both (Evidence, block 8).
+9. **Backup and restore behave the same on both.** Cold tar with xattrs: about 0.1 s to write, restored in place in about 1–2 s. `samba-tool domain backup offline` with the DC running: about 5 s, restored in 8–9 s, but only under a new DC name, because the old one "already exists" (Evidence, block 6). The container needs a second container with the same mounts for offline tools. A restore under a new name leaves two things broken on both variants, and both are now confirmed:
+   - **Signed NTP:** the restore recreates `ntp_signd` as `root:root`, so chrony cannot use the signing socket. Re-running the playbook changes exactly the task that sets `root:_chrony`, and signed NTP works again.
+   - **TLS:** the auto-generated certificate still names the old DC (`CN=DC-NATIVE…`), while DNS sends clients to the new name. With certificate verification, LDAPS and GC TLS fail with a hostname mismatch, and re-running the playbook does not help. Deleting `private/tls/*.pem` and restarting makes Samba generate a new certificate, and all 24 checks pass. That also generates a new CA, which every LDAPS client must then trust again.
+10. **Creating a GPO makes `sysvolcheck` complain, until `sysvolreset`.** After every step of the upgrade test, on 4.22 and 4.25, native and container alike, `sysvolcheck` failed both after the client created a GPO and after the DC's own tools did (Evidence, block 5). That is why `upgrade.sh` and `tests/backup-restore.sh` reset SYSVOL before their first `sysvolcheck`. It is a Samba behaviour, not a container one, but monitoring that runs `sysvolcheck` must expect it.
+11. **The playbooks are idempotent.** A second run of `client.yml`, `dc-native.yml` and `dc-container.yml` right after deployment reports `changed=0` on every host (Evidence, block 7). The container playbook decides whether the image changed by comparing image IDs before and after the build, so a partial rebuild also restarts the container.
 
 ## Evidence
 
-All blocks are from one run of `run-spike.sh` on an empty lab, quoted from [`lab/009-samba-ad-dc/evidence/`](../../lab/009-samba-ad-dc/evidence/).
+Blocks 1–7 are from one run of `run-spike.sh` on an empty lab, except file `11`, which comes from `run-spike.sh OUTDIR upgrade` (a fresh lab plus `upgrade.sh`) after a quoting fix in `upgrade.sh`. All are quoted from [`lab/009-samba-ad-dc/evidence/`](../../lab/009-samba-ad-dc/evidence/). `...` marks a shortened line; lines in brackets are annotations, not output.
 
 **Block 1: protocols per variant** (`03`–`06`; native and host network passed all 24, shown in full in `03` and `04`)
 
@@ -120,11 +123,12 @@ All blocks are from one run of `run-spike.sh` on an empty lab, quoted from [`lab
   ok    DNS SRV (udp 53)                   0 100 389 dc-native.native.lab.test.
   ok    Kerberos AS+TGS (tcp 88)           cifs/dc-native.native.lab.test@NATIVE.LAB.TEST: kvno = 1
   ok    LDAP (389, Kerberos sealed)        dn: CN=Administrator,CN=Users,DC=native,DC=lab,DC=test
+  ok    LDAPS (636)                        u:NATIVE\Administrator
   ok    Global Catalog TLS (3269)          u:NATIVE\Administrator
   ok    SMB SYSVOL ACL                     GROUP:BUILTIN\Administrators
   ok    RPC endpoint mapper (135)          49153=drsuapi 49153=lsarpc 49154=samr 49154=netlogon
   ok    Join a computer                    Joined 'LABPC' to dns domain 'native.lab.test'
-  ok    Create a GPO (writes SYSVOL)       GPO 'lab-26750' created as {2CBCAA52-FD5D-4DEF-ABEE-976C7982FE59}
+  ok    Create a GPO (writes SYSVOL)       GPO 'lab-14597' created as {24037128-4DD2-4A37-9E54-DC8859920830}
   ok    Signed NTP (udp 123, MS-SNTP)      68-byte reply, signature verified, stratum 2
 == native.lab.test: 0 failed
 == ct.lab.test: 0 failed                   (host network, 04)
@@ -193,53 +197,66 @@ rootless container -> host.containers.internal:       53 NO  88 NO  389 NO  445 
 ```text
 == Debian's unit: no Restart= line
 == restart
-277 probes, 2 outage(s): 0.8 s, 1.8 s
-274 probes, 1 outage(s): 1.9 s
+277 probes, 1 outage(s): 1.7 s
+275 probes, 1 outage(s): 2.4 s
 == kill -9 of the main process (native with the Restart=on-failure drop-in)
-279 probes, 1 outage(s): 4.7 s
-275 probes, 1 outage(s): 2.5 s
+277 probes, 1 outage(s): 3.5 s
+275 probes, 1 outage(s): 2.3 s
 == host reboot
-1043 probes, 1 outage(s): 14.6 s
-1034 probes, 1 outage(s): 14.7 s
+563 probes, 1 outage(s): 13.3 s
+1039 probes, 1 outage(s): 13.9 s
 ```
 
 ```text
 == before: start from clean SYSVOL ACLs (earlier checks created GPOs over the network)
-native: sysvolcheck ok
-host: sysvolcheck ok
+sysvolcheck (native): ok
+sysvolcheck (host): ok
 == native: security update by unattended-upgrades (Debian's default origins)
-919 probes, 1 outage(s): 2.5 s
+918 probes, 1 outage(s): 2.5 s
 2:4.22.11+dfsg-0+deb13u3
-sysvolcheck after upgrade: ok
+sysvolcheck after the step: ok
+sysvolcheck after sysvolreset: ok
+  client checks (client tools 4.22) on reset ACLs:
 == native.lab.test: 0 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-5445' created as {46FDA6D2-A539-474E-A884-AF9351B9CE27}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3796 objects (0 errors)
 == container: rebuild the image with the security update, replace the container
-914 probes, 1 outage(s): 1.8 s
-sysvolcheck after upgrade: ok
-== ct.lab.test: 0 failed
+915 probes, 1 outage(s): 2.7 s
+(the same sysvolcheck, check and GPO results as native)
 == native: major upgrade from backports
-922 probes, 1 outage(s): 3.4 s
+922 probes, 1 outage(s): 6.0 s
 Version 4.25.4-Debian-4.25.4+dfsg-1~bpo13+1
-sysvolcheck after upgrade: FAILED
+sysvolcheck after the step: FAILED
   default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
-  FAIL  Create a GPO (writes SYSVOL)       ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} ...')
-== native.lab.test: 1 failed
 sysvolcheck after sysvolreset: ok
   default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
-Checked 3808 objects (0 errors)
+  client checks (client tools 4.22) on reset ACLs:
+  FAIL  Create a GPO (writes SYSVOL)       ERROR(runtime): uncaught exception - (3221225506, '{Access Denied} ...')
+== native.lab.test: 1 failed
+sysvolcheck after the client created a GPO: FAILED
+  DC tools: GPO 'own-7969' created as {E9BE359D-D8C0-488F-B880-3D9A38262280}
+sysvolcheck after the DC tools created a GPO: FAILED
+Checked 3804 objects (0 errors)
 == container: major upgrade, new image
-1094 probes, 1 outage(s): 2.3 s
-(same sysvolcheck, ACL and GPO result as native)
+1097 probes, 1 outage(s): 2.7 s
+(the same sysvolcheck, ACL, check and GPO results as native)
 == container: roll back to the 4.22 image on the upgraded state
-549 probes, 1 outage(s): 1.7 s
-sysvolcheck after upgrade: FAILED
+550 probes, 1 outage(s): 2.2 s
+sysvolcheck after the step: FAILED
   default policy ACL on disk: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(A;OICI;0x1200a9;;;ED)
-== ct.lab.test: 0 failed
 sysvolcheck after sysvolreset: ok
   default policy ACL after reset: O:DAG:DAD:P(A;OICI;FA;;;DA)(A;OICI;FA;;;EA)(A;OICIIO;FA;;;CO)(A;OICI;FA;;;DA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;AU)(OA;OICI;;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;OICI;0x1200a9;;;ED)
+  client checks (client tools 4.22) on reset ACLs:
+== ct.lab.test: 0 failed
 == native: roll back to 4.22 packages on the upgraded state
-551 probes, 1 outage(s): 1.9 s
+552 probes, 1 outage(s): 2.8 s
+sysvolcheck after the step: FAILED
+sysvolcheck after sysvolreset: ok
+  client checks (client tools 4.22) on reset ACLs:
 == native.lab.test: 0 failed
-Checked 3813 objects (0 errors)
+Checked 3812 objects (0 errors)
 ```
 
 **Block 6: backup and restore** (`13`; the container gave the same results, shown for the methods that differ)
@@ -248,14 +265,14 @@ Checked 3813 objects (0 errors)
 == native, cold
   before: 1 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3787 objects (0 errors)
   tar (cold)                                     0.1 s
-  restore until LDAPS answers                    2.6 s
+  restore until LDAPS answers                    1.3 s
   after: 1 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3787 objects (0 errors)
 == native, noxattr
   after: 2 marker user, 2 GPOs, sysvolcheck FAILED (... Could not access /var/lib/samba/sysvol/native.lab.test: No data available ...), dbcheck: Checked 3788 objects (0 errors)
 == native, samba-tool
-  domain backup offline (DC running)             5.4 s
+  domain backup offline (DC running)             4.7 s
   restore as DC-NATIVE (the old name): FAILS: ERROR(ldb): uncaught exception - Entry CN=DC-NATIVE,OU=Domain Controllers,DC=native,DC=lab,DC=test already exists
-  restore as DC-R4695 until LDAPS answers        8.8 s
+  restore as DC-R31639 until LDAPS answers       8.4 s
   after: 3 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3795 objects (0 errors)
 == container, cold
   restore until LDAPS answers                    1.9 s
@@ -263,21 +280,49 @@ Checked 3813 objects (0 errors)
 == container, noxattr
   after: 2 marker user, 2 GPOs, sysvolcheck FAILED (... Could not access /var/lib/samba/sysvol/ct.lab.test: No data available ...), dbcheck: Checked 3788 objects (0 errors)
 == container, samba-tool
-  domain backup offline (DC running)             5.0 s
+  domain backup offline (DC running)             4.5 s
   restore as DC-HOST (the old name): FAILS: ERROR(ldb): uncaught exception - Entry CN=DC-HOST,OU=Domain Controllers,DC=ct,DC=lab,DC=test already exists
-  restore as DC-R21237 until LDAPS answers       10.2 s
+  restore as DC-R4908 until LDAPS answers        9.2 s
   after: 3 marker user, 2 GPOs, sysvolcheck ok, dbcheck: Checked 3795 objects (0 errors)
 == protocol checks right after the samba-tool restores
+  FAIL  LDAPS (636)                        ldap_sasl_bind(SIMPLE): Can't contact LDAP server (-1)
+  FAIL  Global Catalog TLS (3269)          ldap_sasl_bind(SIMPLE): Can't contact LDAP server (-1)
   FAIL  Signed NTP (udp 123, MS-SNTP)      no reply (timed out)
-== native.lab.test: 1 failed
-  FAIL  Signed NTP (udp 123, MS-SNTP)      no reply (timed out)
-== ct.lab.test: 1 failed
-== after re-running the playbooks
+== native.lab.test: 3 failed
+(the same three for ct.lab.test)
+== signing socket directory and TLS certificate after the restores
+  native:    root:root 750 /var/lib/samba/ntp_signd
+  native:    DC DC-R31639, subject=O=Samba Administration, OU=Samba - temporary autogenerated HOST certificate, CN=DC-NATIVE.native.lab.test
+  container: root:root 750 /srv/samba-dc-host/lib/ntp_signd
+  container: DC DC-R4908, subject=O=Samba Administration, OU=Samba - temporary autogenerated HOST certificate, CN=DC-HOST.ct.lab.test
+== re-running the playbooks (tasks that changed)
+  changed: TASK [Let chrony use the signing socket]
+dc-native                  : ok=16   changed=1    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+  changed: TASK [Install the quadlet]
+  changed: TASK [Start the DC]
+  changed: TASK [Let the host's chrony use the signing socket]
+dc-ct                      : ok=13   changed=3    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+  native:    root:_chrony 750 /var/lib/samba/ntp_signd
+  container: root:_chrony 750 /srv/samba-dc-host/lib/ntp_signd
+  FAIL  LDAPS (636)                        ldap_sasl_bind(SIMPLE): Can't contact LDAP server (-1)
+  FAIL  Global Catalog TLS (3269)          ldap_sasl_bind(SIMPLE): Can't contact LDAP server (-1)
+== native.lab.test: 2 failed
+(the same two for ct.lab.test)
+== after letting Samba generate a new TLS certificate for the new DC name
 == native.lab.test: 0 failed
 == ct.lab.test: 0 failed
 ```
 
-**Block 7: two failures from earlier runs, fixed in the code since** (not in `evidence/`; the lab no longer reproduces them)
+**Block 7: idempotency** (`01`, second run of every playbook right after deployment)
+
+```text
+== second run of every playbook (idempotency)
+client                     : ok=5    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+dc-native                  : ok=16   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+dc-ct                      : ok=13   changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+```
+
+**Block 8: two failures from earlier runs, fixed in the code since** (not in `evidence/`; the lab no longer reproduces them)
 
 The bridge container publishing Samba's RPC ports 49152–49251 (journal on dc-ct), before the template got its own 10-port range:
 
@@ -296,14 +341,6 @@ E: Unable to correct problems, you have held broken packages.
       - libngtcp2-16:amd64=1.22.1-1~bpo13+1 is not selected for install
 ```
 
-A GPO created with 4.25's own tools on the 4.25 DC (dc-native, by hand), after a `sysvolreset`:
-
-```text
-4.25 before: sysvolcheck ok
-GPO 'local24042' created as {B8A6C815-E279-4272-B651-17F568015321}
-after 4.25 GPO create: sysvolcheck FAILS
-```
-
 ## Recommendation
 
 **Install the Samba AD DC natively from the base OS's packages, managed by Ansible. Do not containerise it.** Use `lab/009-samba-ad-dc/ansible/dc-native.yml` as the starting point for the real role in #3 and #8.
@@ -319,16 +356,19 @@ Concrete rules for #3, #6, #8 and later service tasks:
 
 - Mask systemd-resolved on the DC host and point it at the DC itself. Mask `smbd`, `nmbd` and `winbind` (member-server daemons).
 - Install the `Restart=on-failure` drop-in for `samba-ad-dc.service` and the `SocketBindDeny=` drop-in for `user-.slice` (Finding 5).
-- Back up `/var/lib/samba` and `/etc/samba` with xattrs and ACLs, or with `samba-tool domain backup`, and test restores with `sysvolcheck`, not just a running DC (Findings 3, 9). Re-run the DC playbook after a restore.
+- Back up `/var/lib/samba` and `/etc/samba` with xattrs and ACLs, or with `samba-tool domain backup`, and test restores with `sysvolcheck`, not just a running DC (Findings 3, 9). Re-run the DC playbook after a restore: it puts back the `ntp_signd` group that signed NTP needs.
 - After a major Samba upgrade or rollback, run `samba-tool ntacl sysvolreset`. Upgrade the admin tools with the DC (Finding 8).
 - Services in rootless containers reach the DC through `host.containers.internal` or `--add-host <dc-fqdn>:host-gateway` (Finding 4).
+- Do not rely on Samba's auto-generated TLS certificate. Issue the DC a certificate from a CA that Freehold manages, with the DC's name in the SAN, and deploy it with Ansible. Then a restore under a new name is a certificate change, not a new CA for every LDAPS client such as Keycloak (#22) (Finding 9).
 - Never use macvlan or a bridge with published ports for the DC.
 
 ## Long-term consequences
 
 - **Upgrades:** Samba follows the base OS release, with security fixes from the security archive applied automatically. Major versions come with the OS release or, deliberately, from backports with `-t`. Each major upgrade needs `sysvolreset` and the client tools at the same version. `upgrade.sh` is a ready-made test for that path, including the rollback. A rollback must happen before the domain or forest functional level is raised, which this spike did not test.
-- **Backup/restore (#6):** plain files, but xattrs are mandatory, and a backup without them restores a DC that looks healthy until Group Policy is used (Finding 3). `samba-tool domain backup offline` runs with the DC up, but its restore needs a new DC name, which means DNS names, clients' cached DC and monitoring change too. #8 must pick one method and time a full restore.
+- **Backup/restore (#6):** plain files, but xattrs are mandatory, and a backup without them restores a DC that looks healthy until Group Policy is used (Finding 3). `samba-tool domain backup offline` runs with the DC up, but its restore needs a new DC name. DNS names, clients' cached DC, monitoring and the TLS certificate change too: with Samba's auto-generated certificate, LDAPS breaks until a new one (and a new CA) is generated (Finding 9). #8 must pick one method and time a full restore, including the certificate.
 - **Security:** Samba runs as root in both variants. The native DC shares the host with the rootless services from #4. Ports below 1024 are root-only by default and `SocketBindDeny=` covers 3268/3269 and the RPC range, so the service account cannot take over any DC port while samba is down. Real separation between the DC and internet-facing services needs a separate VM (#5, #31), not a container.
+- **What the port drop-in makes harder:** `SocketBindDeny=tcp:49152-65535` on `user-.slice` refuses every TCP listener on those ports for every login user, including the `freehold` service account and all its rootless containers. Services that listen on high ports by default must be configured below 49152. Examples: TURN/WebRTC media relays for video meetings (#33), and passive FTP data ports (#39). It applies to TCP only and to user slices only: system services, rootful containers and root are not restricted. Outgoing connections are not affected (Evidence, block 3).
+- **Lab shortcuts the real role must not copy:** the playbooks pass the administrator password to `samba-tool domain provision --adminpass`, where it is visible in the process list while provisioning runs. They also turn off SSH host-key checking (`host_key_checking = False`, `StrictHostKeyChecking=no`), which is acceptable only for throwaway VMs. #3 and #8 must handle both properly.
 - **Customer isolation:** one DC per customer, unchanged by this choice.
 - **Monitoring (#7):** watch `samba-ad-dc.service`, probe LDAP, Kerberos and SMB from outside, and run `dbcheck` regularly. `sysvolcheck` reports after every GPO created over the network, so a monitoring check must allow for that or run `sysvolreset` first (Finding 10).
 - **Operating cost:** no image pipeline for the DC. One Ansible role, the base OS's update mechanism, and two systemd drop-ins.

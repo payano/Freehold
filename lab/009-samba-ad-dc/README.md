@@ -10,7 +10,8 @@ Three Debian 13 VMs (QEMU/KVM) run inside one Docker container, so the workstati
 | client | 10.78.0.20 | runs the tests |
 
 ```sh
-./run-spike.sh /tmp/spike9          # everything from an empty lab (about 45 min); output files land in /tmp/spike9
+./run-spike.sh /tmp/spike9          # everything from an empty lab (about an hour); output files land in /tmp/spike9
+./run-spike.sh /tmp/spike9 upgrade  # only a fresh lab and the upgrade test (file 11, about 25 min)
 ./lab.sh up | down [--purge]        # just the VMs (--purge also drops the cached Debian image)
 ./lab.sh play client.yml
 ./lab.sh play dc-native.yml   [-e samba_suite=main|security|backports]
@@ -22,5 +23,5 @@ Three Debian 13 VMs (QEMU/KVM) run inside one Docker container, so the workstati
 ./lab.sh ssh dc-native bash -s -- native cold < tests/backup-restore.sh       # DESTROYS and restores the DC
 ```
 
-`evidence/` holds the output of one `run-spike.sh` run, quoted in the write-up.
+`evidence/` holds the output quoted in the write-up: files 01–13 from one `run-spike.sh` run, then file 11 again from `run-spike.sh evidence upgrade`.
 The lab administrator password is random per lab and stays in the runner's Docker volume.
